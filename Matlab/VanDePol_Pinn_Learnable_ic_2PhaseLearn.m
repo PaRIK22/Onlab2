@@ -31,8 +31,8 @@ layers = [
 net = dlnetwork(layers);
 
 % Cél: a = 1.5, b = 0.05
-param_a = dlarray(1.0);   % Kezdeti becslés a-ra
-param_b = dlarray(0.01);  % Kezdeti becslés b-re -> kipróbálni más értékekkel majd TODO
+param_a = dlarray(0.0);   % Kezdeti becslés a-ra
+param_b = dlarray(0.0);  % Kezdeti becslés b-re -> kipróbálni más értékekkel DONE
 
 %% 3. OPTIMALIZÁLÓ BEÁLLÍTÁSAI
 numEpochs = 25000;
