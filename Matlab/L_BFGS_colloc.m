@@ -1,20 +1,21 @@
 clear; clc; close all;
 
 %% 1. KÖZVETLEN ADATGENERÁLÁS ÉS KOLLOKÁCIÓS PONTOK
-% A) MÉRÉSI ADATOK GENERÁLÁSA (Közvetlenül 1 000 pont generálása)
-N_data = 2000;
+N_data = 50;
 t_meres = linspace(0, 25, N_data)';
 
+%megnezni hogy parameteriben linearis-e, LSE -> mert lehet tul tanul a
+%pinn, zajt csokkenteni hozza, (kevesebb adat?)
 ode_func = @(t, x) [x(2); (1.5 - 0.05*t) * (1 - x(1)^2) * x(2) - x(1)];
 [~, x_adat] = ode45(ode_func, t_meres, [0.1; 0]); 
 x_tiszta = x_adat(:, 1);
 
 % Zaj hozzáadása a mért adatokhoz
-zaj_szint = 0.001; 
+zaj_szint = 0.0; 
 x_zajos = x_tiszta + zaj_szint * randn(size(x_tiszta));
 
 % B) FÜGGETLEN KOLLOKÁCIÓS PONTOK (Kizárólag a differenciálegyenlethez)
-N_coll = 20000; 
+N_coll = 5000; 
 t_coll = linspace(0, 25, N_coll)';
 
 % dlarray formátum
@@ -23,27 +24,29 @@ X_data_dl = dlarray(x_zajos', 'CB');
 T_coll_dl = dlarray(t_coll', 'CB');
 
 %% 2. ARCHITEKTÚRA ÉS SKÁLÁZÁS
-neuron_szam = 32; 
+neuron_szam = 64; 
 layers = [
     featureInputLayer(1, 'Normalization', 'none') 
     fullyConnectedLayer(neuron_szam)                    
     tanhLayer                                     
     fullyConnectedLayer(neuron_szam)                    
-    tanhLayer                                     
+    tanhLayer                    
+    fullyConnectedLayer(neuron_szam)                    
+    tanhLayer      
     fullyConnectedLayer(1)                        
 ];
 net = dlnetwork(layers);
 
 % Dimenziótlanítás a mérési időablak (T_max = 25 s) alapján
 scale_a = 1.0;
-scale_b = 0.04; 
+scale_b = 1.0; 
 
 % Normalizált kezdeti paramétertipp
-params_phys = dlarray([1.0; 1.0]);
+params_phys = dlarray([1.5; 0.01]);
 
 %% 3. ELSŐ SZAKASZ: ADAM TANÍTÁS
 warmup_epochs = 2000; 
-adam_epochs = 5000;
+adam_epochs = 15000;
 lbfgs_iterations = 1000;
 global_learnRate = 0.001;
 

@@ -1,0 +1,27 @@
+Jó helyről:
+
+0 Zaj:
+50-50 adat, 64 neuron, 0 zaj -> 1.5019, 0.05042
+32 neuron, 0 zaj -> a = 1.4756, b = 0.04839
+20 tovább romlik
+No warmup 64 neuron, 0 zaj -> a = 1.4477, b = 0.04728
+
+Zaj
+50-50 adat, 64 neuron, 0.0001 zaj -> a = 1.4862, b = 0.04888
+No warmup,50-50 adat, 64 neuron, 0.0001 zaj ->a = 1.7535, b = 0.07557
+
+50-50 adat, 32 neuron, 0.001 zaj -> a = 1.5147, b = 0.05036
+50-50 adat, 32 neuron, 0.01 zaj -> a = 1.5216, b = 0.05086
+
+1-1-ről súlyozva:
+0 Zaj:
+50-50 adat, 64 neuron, 0 zaj -> a = 1.4227, b = 0.04387
+50-5000 adat, 64 neuron, 0 zaj -> a = 1.4583, b = 0.04577
+
+50-50 adat, 32 neuron, 0 zaj -> a = 1.3857, b = 0.04072
+50-5000 adat, 32 neuron, 0 zaj -> a = 1.4980, b = 0.04884
+
+50-50 adat, 64 neuron, 0.0001 zaj -> a = 1.4844, b = 0.04769
+50-50 adat, 32 neuron, 0.0001 zaj -> a = 1.4696, b = 0.04861
+
+50-50 adat, 32 neuron, 0.001 zaj -> a = 1.5006, b = 0.04934 / a = 1.4920, b = 0.04839

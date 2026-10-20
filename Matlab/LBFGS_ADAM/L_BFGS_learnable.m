@@ -17,13 +17,15 @@ T_dl = dlarray(t_meres', 'CB');
 X_cel_dl = dlarray(x_zajos', 'CB');
 
 %% 2. ARCHITEKTÚRA ÉS SKÁLÁZÁS
-neuron_szam = 32; 
+neuron_szam = 64; 
 layers = [
     featureInputLayer(1, 'Normalization', 'none') 
     fullyConnectedLayer(neuron_szam)                    
     tanhLayer                                     
     fullyConnectedLayer(neuron_szam)                    
-    tanhLayer                                     
+    tanhLayer    
+    fullyConnectedLayer(neuron_szam)                    
+    tanhLayer     
     fullyConnectedLayer(1)                        
 ];
 net = dlnetwork(layers);
@@ -32,7 +34,7 @@ scale_a = 1.0;
 scale_b = 0.01;
 
 % Normalizált kezdeti tipp
-params_phys = dlarray([1.0; 1.0]);
+params_phys = dlarray([0; 0]);
 
 %% 3. ADAM
 warmup_epochs = 2000; 
@@ -88,7 +90,8 @@ for epoch = 1:adam_epochs
         eff_epoch = epoch - warmup_epochs;
         [params_phys, trailingAvg_phys, sqTrailingAvg_phys] = adamupdate(params_phys, grad_phys, trailingAvg_phys, sqTrailingAvg_phys, eff_epoch, global_learnRate);
     end
-
+    
+    %plot
     akt_p = extractdata(params_phys);
     loss_history_adam(epoch) = extractdata(loss);
     a_history_adam(epoch) = scale_a * akt_p(1);
