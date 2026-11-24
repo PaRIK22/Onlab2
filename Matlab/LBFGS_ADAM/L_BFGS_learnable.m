@@ -38,7 +38,7 @@ params_phys = dlarray([0; 0]);
 
 %% 3. ADAM
 warmup_epochs = 2000; 
-adam_epochs = 5000; % 2000 warmup + 6000 együttes lépés
+adam_epochs = 12000; % 2000 warmup + 6000 együttes lépés
 lbfgs_iterations = 1500;
 global_learnRate = 0.001;
 

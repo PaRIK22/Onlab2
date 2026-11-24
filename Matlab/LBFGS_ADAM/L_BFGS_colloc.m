@@ -112,7 +112,7 @@ fprintf('\n=== 2. SZAKASZ: BEÉPÍTETT L-BFGS FINOMHANGOLÁS ===\n');
 lbfgs_timer = tic;
 lbfgs_state = [];       
 learnablesCell = {net, params_phys};
-lambda_phys = 0.2;
+lambda_phys = 1.0;
 
 % lossFcn beágyazott dlfeval-lal
 lossFcn = @(pCell) dlfeval(@evalLossAndGradientsCollocation, ...

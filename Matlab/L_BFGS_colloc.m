@@ -11,7 +11,7 @@ ode_func = @(t, x) [x(2); (1.5 - 0.05*t) * (1 - x(1)^2) * x(2) - x(1)];
 x_tiszta = x_adat(:, 1);
 
 % Zaj hozzáadása a mért adatokhoz
-zaj_szint = 0.0; 
+zaj_szint = 0.001; 
 x_zajos = x_tiszta + zaj_szint * randn(size(x_tiszta));
 
 % B) FÜGGETLEN KOLLOKÁCIÓS PONTOK (Kizárólag a differenciálegyenlethez)
@@ -24,7 +24,7 @@ X_data_dl = dlarray(x_zajos', 'CB');
 T_coll_dl = dlarray(t_coll', 'CB');
 
 %% 2. ARCHITEKTÚRA ÉS SKÁLÁZÁS
-neuron_szam = 64; 
+neuron_szam = 32; 
 layers = [
     featureInputLayer(1, 'Normalization', 'none') 
     fullyConnectedLayer(neuron_szam)                    
@@ -42,11 +42,11 @@ scale_a = 1.0;
 scale_b = 1.0; 
 
 % Normalizált kezdeti paramétertipp
-params_phys = dlarray([1.5; 0.01]);
+params_phys = dlarray([1.5; 0.05]);
 
 %% 3. ELSŐ SZAKASZ: ADAM TANÍTÁS
 warmup_epochs = 2000; 
-adam_epochs = 15000;
+adam_epochs = 10000;
 lbfgs_iterations = 1000;
 global_learnRate = 0.001;
 
@@ -111,11 +111,11 @@ adam_time = toc(adam_timer);
 fprintf('Adam futási idő: %.2f másodperc (%.2f perc)\n', adam_time, adam_time / 60);
 
 %% 4. MÁSODIK SZAKASZ: BEÉPÍTETT L-BFGS FINOMHANGOLÁS
-fprintf('\n=== 2. SZAKASZ: BEÉPÍTETT L-BFGS FINOMHANGOLÁS ===\n');
+fprintf('\n=== LBFGS ===\n');
 lbfgs_timer = tic;
 lbfgs_state = [];       
 learnablesCell = {net, params_phys};
-lambda_phys = 0.2;
+lambda_phys = 1.0;
 
 % lossFcn beágyazott dlfeval-lal
 lossFcn = @(pCell) dlfeval(@evalLossAndGradientsCollocation, ...
