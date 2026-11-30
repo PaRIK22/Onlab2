@@ -1,0 +1,23 @@
+%----------------------------------------------------------------------------
+\chapter{\osszefoglalas} % (Eredmények értékelése)
+%----------------------------------------------------------------------------
+This study focused on the design of a Physics-Informed Neural Network, to reconstruct the dynamics of a Van der Pol Oscillator. The network was forced to learn the underlying physics of the system alongside the data, by embedding the differential equation in the learning process.\\
+
+The results showed that the network was able to perform even with extreme noise levels regarding the training data, and was able to reconstruct the dynamics of the system with decreased amount of data points. However, I managed to find the limitations of the method, and was able to highlight these in chapter 3. When implementing a PINN, it is important to be aware of the weight of the physical loss, to avoid converging to the trivial solution. Also, we have to build a network with enough neurons, so the complexity of the system can be captured. Lastly, if the correct differential equations are unavailable, the method is not applicable correctly, and the results will be inaccurate.\\
+
+In the near future I plan to continue my research in this field, comparing the results of PINN with different approaches, and also trying out different use cases, to test the limitations of this method even further.\\
+
+
+
+% Keltezés, aláírás
+\vspace{0.5cm}
+
+\begin{flushleft}
+{Budapest, \today}
+\end{flushleft}
+
+\begin{flushright}
+\emph{\authorName}
+\end{flushright}
+
+\vfill

@@ -1,5 +1,11 @@
 clear; clc; close all;
 
+%Mit ad ehhez hozzá a pinn? Dataloss nélkül ez egy modellel is leírható ->
+%ötlet: legyen fx mérési adatunk, valami fékező ellenállást pl
+%légellenállás ne ismerjünk, ebből adódjon egy discrepancy, megtudjuk e ezt
+%tanulni
+
+
 %% 1. TANÍTÓ ADATBÁZIS BETÖLTÉSE
 load('ev_train_dataset_1000.mat');
 fprintf('Adatbázis betöltve: %d menet (%d tanítópont)\n', N_menetek, length(T_all));
@@ -36,7 +42,7 @@ layers = [
 ];
 net = dlnetwork(layers);
 
-%% 3. MINI-BATCH ADAM TANÍTÁS (24 000 ponton)
+%% 3. MINI-BATCH ADAM TANÍTÁS
 num_epochs = 100;       % Megnövelt epochszám a pontosabb konvergenciához
 miniBatchSize  = 1024;      % Egyszerre 1024 pontból számol gradienst
 N_osszes = size(X_train_dl, 2);
@@ -46,7 +52,7 @@ total_iterations = num_epochs * num_iterations;
 
 trailingAvg = [];
 sqTrailingAvg = [];
-loss_history = zeros(num_epochs, 1);
+loss_history  = zeros(total_iterations, 1);
 
 fprintf('\n=== TÖBBMENETES TANÍTÁS INDÍTÁSA (%d epoch, batch: %d) ===\n', num_epochs, miniBatchSize);
 train_timer = tic;
@@ -73,14 +79,14 @@ for epoch = 1:num_epochs
         [net, trailingAvg, sqTrailingAvg] = adamupdate(net, grad, trailingAvg, sqTrailingAvg, global_iter, learnRate);
         
         current_loss = extractdata(loss);
-        loss_history(global_iter) = current_loss; % <-- EZT ADD HOZZÁ: mentés minden lépésnél
+        loss_history(global_iter) = current_loss;
         epoch_loss = epoch_loss + extractdata(loss);
     end
     
     avg_epoch_loss = epoch_loss / num_iterations;
     
     % Tanulási ráta fokozatos csökkentése a finomhangoláshoz
-    if epoch == round(num_epochs/2) || epoch == round(num_epochs/4)
+    if epoch == round(num_epochs/2) || epoch == round((num_epochs/4) * 3)
         learnRate = learnRate * 0.5;
     end
     
@@ -92,58 +98,41 @@ end
 
 fprintf('Tanítás kész! Teljes idő: %.2f másodperc\n', toc(train_timer));
 
-%% 4. TESZTELÉS EGY TELJESEN ÚJ, SOSEM LÁTOTT MENETEN (NINCS ÚJRATANÍTÁS!)
-fprintf('\n=== VALIDÁLÁS ISMERETLEN TESZTMENETEN ===\n');
-T_test_max = 16;
-N_test = T_test_max * 20;
-t_test = linspace(0, T_test_max, N_test)';
+%% 4. TESZTELÉS
+fprintf('\n=== VALIDÁLÁS ISMERETLEN TESZTMENETEKEN ===\n');
+test_data = load('ev_test_dataset.mat');
 
-% Teljesen új, összetett tesztprofil (száraz -> vizes -> jeges út + változó nyomaték)
-T_test_fun  = @(t) 550 .* (1 <= t & t <= 3) - 420 .* (4 <= t & t <= 8.0) ...
-                 + 480 .* (9.5 <= t & t <= 12.5) - 350 .* (13.5 <= t & t <= 15.5);
-mu_test_fun = @(t) 0.85 .* (t < 5.0) + 0.50 .* (t >= 5.0 & t < 11.0) + 0.25 .* (t >= 11.0);
+% Bemenet összeállítása a TANÍTÁSKOR MENTETT (scales) skálázással!
+X_test_all_dl = dlarray([test_data.T_all / scales.T, ...
+                         test_data.v_zajos_all / scales.v, ...
+                         test_data.w_zajos_all / scales.omega, ...
+                         test_data.lambda_s_all / scales.lambda, ...
+                         test_data.ax_s_all / scales.ax]', 'CB');
 
-v0_test = 8.0;
-[~, y_test] = ode45(@(t, y) evTestDynamics(t, y, T_test_fun, mu_test_fun, p), t_test, [v0_test/p.r; v0_test]);
-
-w_test_tiszta = max(y_test(:, 1), 0); % csak elorehaladasra
-v_test_tiszta = max(y_test(:, 2), 0.1);
-T_test_vec = T_test_fun(t_test);
-mu_test_vec = mu_test_fun(t_test);
-
-vk_test = p.r * w_test_tiszta;
-lam_test = max(min((vk_test - v_test_tiszta) ./ max(max(vk_test, v_test_tiszta), 0.5), 1.0), -1.0);
-Fx_test_valos = p.Fz .* mu_test_vec .* (p.c1 * (1 - exp(-p.c2 * abs(lam_test))) - p.c3 * abs(lam_test)) .* sign(lam_test);
-F_res_test = p.c_aero * v_test_tiszta.^2 + p.f_roll * p.Fz * tanh(10 * v_test_tiszta);
-ax_test_tiszta = (Fx_test_valos - F_res_test) / p.m;
-
-% Szenzorzaj hozzáadása a tesztmenethez (beleértve a gyorsulásmérőt is)
-rng(999);
-w_test_zajos  = w_test_tiszta + 0.10 * randn(size(w_test_tiszta));
-v_test_zajos  = v_test_tiszta + 0.05 * randn(size(v_test_tiszta));
-ax_test_zajos = ax_test_tiszta + 0.10 * randn(size(ax_test_tiszta));
-
-% Szűrés ugyanazzal az ablakkal, mint a tanítóhalmaznál
-w_test_sima = smoothdata(w_test_zajos, 'gaussian', 9);
-v_test_sima = smoothdata(v_test_zajos, 'gaussian', 9);
-ax_test_sima = smoothdata(ax_test_zajos, 'gaussian', 9);
-vk_test_sima = p.r * w_test_sima;
-lam_test_sima = max(min((vk_test_sima - v_test_sima) ./ max(max(vk_test_sima, v_test_sima), 0.5), 1.0), -1.0);
-
-% Bemenet összeállítása a TANÍTÁSKOR MENTETT skálázással (5 bemenet)
-X_test_dl = dlarray([T_test_vec / scales.T, ...
-                     v_test_zajos / scales.v, ...
-                     w_test_zajos / scales.omega, ...
-                     lam_test_sima / scales.lambda, ...
-                     ax_test_sima / scales.ax]', 'CB');
-
-% EGYETLEN PREDIKCIÓ (mérés az inferencia idejére)
+% EGYETLEN PREDIKCIÓ A TELJES TESZTHALMAZRA (inferencia idejének mérése)
 pred_timer = tic;
-pred_test  = extractdata(predict(net, X_test_dl));
+pred_all   = extractdata(predict(net, X_test_all_dl));
 pred_time  = toc(pred_timer);
 
-Fx_test_pred = pred_test(1, :)' * scales.Fx;
-mu_test_raw  = 0.1 + 1.0 * (1 ./ (1 + exp(-pred_test(2, :)')));
+Fx_pred_all = pred_all(1, :)' * scales.Fx;
+mu_raw_all  = 0.1 + 1.0 * (1 ./ (1 + exp(-pred_all(2, :)')));
+
+% Átlagos relatív Fx hiba a teljes tesztadatbázisra
+rel_hiba_osszes = mean(abs(Fx_pred_all - test_data.Fx_valos_all)) / max(abs(test_data.Fx_valos_all)) * 100;
+fprintf('Inferencia ideje (%d tesztmenetre): %.4f másodperc!\n', test_data.N_menetek, pred_time);
+fprintf('Teljes tesztadatbázis átlagos relatív Fx hibája: %.2f%%\n', rel_hiba_osszes);
+
+% Egy kiválasztott menet kiemelése az ábrázoláshoz
+menet_id      = 1;
+idx_menet     = (menet_id - 1) * test_data.N_pont + 1 : menet_id * test_data.N_pont;
+
+t_test        = test_data.t_vec;
+T_test_vec    = test_data.T_all(idx_menet);
+lam_test_sima = test_data.lambda_s_all(idx_menet);
+Fx_test_valos = test_data.Fx_valos_all(idx_menet);
+mu_test_vec   = test_data.mu_valos_all(idx_menet);
+Fx_test_pred  = Fx_pred_all(idx_menet);
+mu_test_raw   = mu_raw_all(idx_menet);
 
 % Sample & Hold + enyhe szűrés
 mu_test_tartott = mu_test_raw;
@@ -151,14 +140,14 @@ utolso_mu = 0.85;
 alpha = 0.3;
 for k = 1:length(mu_test_tartott)
     if abs(T_test_vec(k)) > 60 && abs(lam_test_sima(k)) > 0.015
+        %EMA szűrő
         utolso_mu = (1 - alpha) * utolso_mu + alpha * mu_test_raw(k);
     end
     mu_test_tartott(k) = utolso_mu;
 end
 
 rel_hiba_Fx = mean(abs(Fx_test_pred - Fx_test_valos)) / max(abs(Fx_test_valos)) * 100;
-fprintf('Inferencia ideje (teljes 16 mp-es menetre): %.4f másodperc!\n', pred_time);
-fprintf('Tesztmenet átlagos relatív Fx hibája (Sosem látott menet!): %.2f%%\n', rel_hiba_Fx);
+fprintf('Tesztmenet átlagos relatív Fx hibája: %.2f%%\n', rel_hiba_Fx);
 
 %% 5. TESZTEREDMÉNYEK ÁBRÁZOLÁSA
 figure('Name', 'Általánosító PINN tesztelése ismeretlen meneten');
@@ -181,12 +170,11 @@ ylim([0, 1.1]); grid on;
 
 % 2. Ábra: Veszteségfüggvény alakulása
 figure('Name', 'Veszteségfüggvény konvergenciája');
-semilogy(1:total_iterations, loss_history, 'Color', [0.7 0.7 0.7], 'LineWidth', 0.8); hold on;
 semilogy(1:total_iterations, movmean(loss_history, num_iterations), 'k-', 'LineWidth', 1.8);
 title('2. Veszteségfüggvény alakulása');
 xlabel('Tanítási lépés');
 ylabel('Loss');
-legend('Mini-batch loss', 'Epoch mozgóátlag', 'Location', 'best');
+legend('Epoch mozgóátlag', 'Location', 'best');
 grid on;
 
 %% VESZTESÉGFÜGGVÉNY
@@ -213,20 +201,4 @@ function [loss, grad] = evalMultiLoss(net_in, X_b, v_b, ax_b, p)
     % Összesített fizikai veszteség (időbeli simasági büntetés nélkül)
     loss = loss_motion + 0.8 * loss_slip + 0.5 * loss_wheel;
     grad = dlgradient(loss, net_in.Learnables);
-end
-
-%% TESZTMENET DIFFERENCIÁLEGYENLETE
-function dydt = evTestDynamics(t, y, T_motor_fun, mu_fun, p)
-    omega = max(y(1), 0);
-    v     = max(y(2), 0.1);
-    T_m   = T_motor_fun(t);
-    mu    = mu_fun(t);
-    
-    v_wheel = p.r * omega;
-    lambda  = max(min((v_wheel - v) / max([abs(v_wheel), abs(v), 0.5]), 1.0), -1.0);
-    
-    Fx    = p.Fz * mu * (p.c1 * (1 - exp(-p.c2 * abs(lambda))) - p.c3 * abs(lambda)) * sign(lambda);
-    F_res = p.c_aero * v^2 + p.f_roll * p.Fz * tanh(10 * v);
-    
-    dydt = [(T_m - p.r * Fx) / p.Jw; (Fx - F_res) / p.m];
 end

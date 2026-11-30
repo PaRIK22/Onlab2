@@ -1,0 +1,152 @@
+\chapter{Implementation and Network Limitations}
+\label{sec:Implementation of the PINN}
+\section{Implementation of the PINN}
+In this chapter, I will present the implementation of a PINN. During the entire project I used Matlab, heavily depending on the Deep Learning Toolbox, to create the network, perform automatic differentiation and to train the model.
+
+\subsection{Data generation and preprocessing}
+To evaluate the performance of the Physics-Informed Neural Network, I had to create a dataset, that shows similarities to real measurement data. As previously mentioned, the system I investigated is a Van der Pol oscillator, with a time dependent nonlinearity:
+
+\begin{equation}
+    \mu(t) = 1.5 - 0.05 \cdot t 
+\end{equation}
+
+First, the ideal, noise-free data was generated, over a time domain of $t \in [0, 20]$ seconds, with a time step of $\Delta t = 0.01$ s. This was achieved by Matlab built in differential equation solver, \texttt{ode45}, which is based on the Runge-Kutta method. The initial conditions were set to $x(0) = 0.1$ and $\dot{x}(0) = 0$.
+
+From this ideal dataset, I created a realistic noisy measurement data, by adding a Gaussian noise, with a standard deviation of 0.1. After that, the data had to be converted into unformatted dlarray object, with 'CB' dimension labels, because this is necessary for the customization of the training loop in Matlab.
+
+\subsection{Network Architecture Definition}
+
+The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 hidden layers, each containing 20 neurons, and using the tanh activation function, to add nonlinearity to the system. Later, the amount of neurons were decreased to test the limitations of the network, but I will talk about the results in the next chapter. Finally, the last layer of the network is the output layer, which produces the prediction of the position $x$.\\
+
+The network also had to be implemented as a custom Matlab object, called \texttt{dlnetwork}, because that enables the use of automatic differentiation, and the customization of the training loop, as mentioned previously.
+
+\subsection{The custom training loop}
+
+Usually, for regular deep learning problems, Matlab provides a built in function for the training of the network, called \texttt{trainNetwork}. However, PINNs require a custom training loop, to also evaluate the physics loss alongside the data loss in each iteration.\\
+
+The network I created was trained for 5000 epochs, with a learning rate of 0.005, and that turned out to be enough for the convergence of the model. I used the built in Adam optimizer algorithm, which made it possible to track the current momentum of the optimizer, with the tracking of trailing average and squared trailing average.\\
+
+During each epoch, the \texttt{dfeval} function was called to evaluate the custom loss function, which returned both the current total loss, and the gradients of the loss. This made it possible for the Adam optimizer to update the weights and biases of the network.\\
+
+\newpage
+\subsection{The composite loss function}
+
+The core of the implementation lies in the custom training function, called \texttt{pinnLoss}. This function calculates the data and physical loss and combines them into a total loss value. It also returns the gradients of the loss.\\
+
+First, with the \texttt{forward} function the network calculates the prediction of the position for the given time input. Then the data loss is calculated  using the Mean Squared Error between the predicted positions and the actual noisy data.\\
+
+To calculate the physics loss, the function uses the \texttt{dlgradient} function to perform automatic differentiation. This allows the calculation of the first and second derivatives of the position with respect to time. With these derivatives, the function can evaluate the Van der Pol equation:
+
+\begin{equation}
+    \mu(t) = 1.5 - 0.05 \cdot t 
+\end{equation}
+
+\begin{equation}
+    a_{phy} = a_{pred} - \mu(t) \cdot (1-x_{pred}^2) \cdot v_{pred} + x_{pred}
+\end{equation}
+
+The physics loss is the mean of the squared residuals and the total loss is the sum of the data loss and the physics loss multiplied by the $\lambda_{phys}$ weighting factor, to prevent the network from overfitting to the physical constraints.
+
+\section{Network Limitations}
+
+\subsection{First results}
+
+At first, I trained the network as described previously, with 20-20 neurons in both hidden layers, through 5000 epochs with a training rate of 0.005, and with a noise level of 0.1. The weight of the physics loss was set to $\lambda_{phys} = 0.1$. The results can be seen in figure 3.1 below:
+\newpage
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/first_results.jpg}
+    \caption{First results of the PINN}
+    \label{fig:first_results}
+\end{figure}
+
+It is visible on figure 3.1, that the network was able to learn the desired characteristics of the system, and it was able to filter out the noise from the data.The optimization process showed stable convergence, and reached a total loss of 0.0071 after 5000 epochs. 
+
+\subsection{Trivial solution collapse}
+
+As mentioned earlier, it is important during a training process of a PINN, to find the right balance between the weights of data and physics loss. In figure 3.1, the weight of the physics loss was set to $\lambda_{phys} = 0.1$, which is a correct amount of physics, to make the network able to filter out the noise of the data, but to keep the characteristics of the system. In figure 3.2, I changed the weight of the physics loss to $\lambda_{phys} = 5$, which leads to different results:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/trivial.jpg}
+    \caption{Trivial solution collapse}
+    \label{fig:trivial}
+\end{figure}
+
+As it can be seen on figure 3.2, the networks prediction collapsed to a trivial solution, which comes from the trivial solution of the differential equation $0 = 0$. If the physics loss is weighted too much, the system will try to satisfy the minimalization problem as fast as possible, and that can lead to this collapse shown on figure 3.2.
+
+\subsection{Increased noise level}
+
+To test the robustness of the network, I increased the noise level from the previous 0.1 to 0.5 than to 1.5, and trained the network with the same parameters as before. The results can be seen on figure 3.3 and figure 3.4:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/0.5_noise.jpg}
+    \caption{Increased noise level to 0.5}
+    \label{fig:0.5_noise}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/1.5_noise.jpg}
+    \caption{Increased noise level to 1.5}
+    \label{fig:1.5_noise}
+\end{figure}
+
+It is visible that the network was able to filter out this increased noise level too, despite the fact, that the level of the noise was in the same value range than the actual data. The total loss values after 5000 epochs were 0.1275 for the 0.5 noise level, and 1.1688 for the 1.5 noise level. These values are significantly higher than the total loss value earlier, but it can still be said that the network was able to make an excellent prediction.
+
+\subsection{Robustness Against Sparse Training Data}
+
+One of the greatest advantages of PINNs is their ability to learn the characteristics of a system, even when the training data would not be sufficient for a regular neural network. To test this advantage, I decreased the amount of training data (which was originally 2001 data points for 20 seconds), to 21 data points, and later for only 9 data points for 20 seconds. The results are shown on figure 3.5 and figure 3.6:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/21_data.jpg}
+    \caption{Sparse training data with 21 points}
+    \label{fig:21_data}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/9_data.jpg}
+    \caption{Sparse training data with 9 points}
+    \label{fig:9_data}
+\end{figure}
+
+
+As can be seen in the figures above, the network was able to perform well even with a decreased amount of training data. This comes from the fact that during the learning process, PINNs use collocation points. Regular neural networks are only able to learn the characteristics of the system at points where they can find training data, and do not know anything about the system in between these points. PINNs, on the other hand, can learn the characteristics in between by using the differential equations to calculate the values in this collocation points, giving priority to the physical part of the system.
+
+\subsection{Impact of decreased network capacity}
+
+In this section, I will present the impact of the decreased number of neurons in hidden layers to the performance of the network. First, I decreased the number of neurons to 10 in each hidden layer, and later I decreased this number to 5. The results can be seen on figure 3.7 and figure 3.8:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/10-10neuron.jpg}
+    \caption{Network with 10 neurons in each hidden layer}
+    \label{fig:10-10neuron}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/5-5neuron.jpg}
+    \caption{Network with 5 neurons in each hidden layer}
+    \label{fig:5-5neuron}
+\end{figure}
+
+It is visible in figure 3.7, that the network is still able to learn the characteristics of the system, and performs an excellent prediction. In that case, the total loss value after 5000 epochs was 0.0338. On the other hand, in figure 3.8, it can be seen that the network performs a much worse prediction with 5 neurons in each hidden layer. The network loses its ability to capture the complex nonlinearity of the system, due to the lack of mathematical capacity. It fails to track the amplitudes, and in the end falls to a local minimum of the system, which is not the correct physical solution. This phenomenon is called underfitting.
+
+
+\subsection{Sensitivity to Incorrect Prior Knowledge}
+
+In this section, I will present the results of a model mismatch during the learning process. To do that, I replaced the $$\mu(t) = 1.5 - 0.05 \cdot t$$ nonlinearity of the system with a constant value of $\mu = 5$ in the physics loss function. The results can be seen in figure 3.9:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/model_error.jpg}
+    \caption{Results with incorrect prior knowledge}
+    \label{fig:model_error}
+\end{figure}
+
+It is visible on the figure above, that an incorrect physical parameter leads to a significant decrease in the performance of the network. The conflicting objectives of fitting to the correct data and the incorrect differential equation gives back a compromised results somewhere between. The predicted trajectory shows a significant amplitude difference from the target trajectory, failing to capture the correct dynamics. This result demonstrates, that a PINN can be only as good as the prior knowledge, an incorrect differential equation used to describe a system can lead to unusable predictions.

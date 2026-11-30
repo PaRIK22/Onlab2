@@ -1,0 +1,73 @@
+%----------------------------------------------------------------------------
+\chapter{Theoretical background}
+\label{sec:Neural Networks}
+\section{Neural Networks}
+
+Neural Networks are a layered mathematical structure, whose main goal is to learn the underlying relationship between the input and output data. These networks can have one or more layers of neurons, which are designed based on the complexity of the problem it is trying to solve. There are 3 types of layers in a neural network: input layer, hidden layers, and output layer. The input layer is responsible for receiving the data, the output layer produces the final result, and the calculations of the network are done in the hidden layers, by adjusting the parameters of the neurons, which is called the learning process \cite{lecun_deep_2015}. 
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/Neural-Networks-Architecture.pdf}
+\caption{Neural network architecture \cite{noauthor_what_nodate}}
+\label{fig:Neural_Networks_Architecture}
+\end{figure}
+\newpage
+\subsection*{The Operation of a Neuron}
+The connections between neurons are numerical. The output of a neuron is passed as a scalar value to the neurons in the subsequent layer, which then perform further calculations. Every such connection is associated with a weight, which determines the importance of the input value regarding the system. Additionally, every neuron contains a bias value, which works as a threshold for the activation of the neuron. 
+
+The equation of a neuron can be defined as:
+\begin{equation}
+z=\sum_{i=1}^{n} w_i x_i + b = \mathbf{w}^\top \mathbf{x} + b,\qquad
+y=\varphi(z)
+\end{equation}
+
+Where $x_i$ are the input values, $w_i$ are the weights, $b$ is the bias, $\varphi$ is the activation function, $z$ is the weighted sum of inputs, and $y$ is the output of the neuron.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/Neuron_Mukodese.pdf}
+\caption{Operation of a neuron \cite{noauthor_what_nodate2}}
+\label{fig:Neuron_mukodese}
+\end{figure}
+
+The calculated pre-activation sum is passed through an activation function, which is responsible for introducing non-linearity to the system. Without the activation function, the network would be only able to learn linear relationships, limiting its ability to capture complex patterns in the data. The most commonly used activation functions are the sigmoid, hyperbolic tangent (tanh), and rectified linear unit (ReLU) functions \cite{lecun_deep_2015}.
+
+\section{Physics-Informed Neural Networks}
+In the recent years, a different type of neural networks has been developed, called Physics-Informed Neural Networks (PINNs). These networks are designed similarly to traditional deep learning structures, but they are contain the physical laws of the problem as part of the loss function, while traditional neural networks are trained only based on data \cite{RAISSI2019686}.
+
+\subsection{The loss function of PINNs}
+In traditional networks, the goal of the loss function usually is to minimize a single objective function, usually the mean squared error, which measures the difference between the prediction of the network, and the available data. The main difference of PINNs are coming from that, because they are trained to minimize a composite loss function, combined from the data loss and the physical loss. The composite loss function can be defined as:
+
+\begin{equation}
+\mathcal{L} = \lambda_{data} \mathcal{L}_{data} + \lambda_{physics} \mathcal{L}_{physics}
+\end{equation}
+
+\subsubsection*{The data loss}
+This component of the equation ensures that the network's predictions are as close to the available data as possible. It calculates the error between the predicted values and the actual data points, and it is usually defined as the mean squared error:
+
+\begin{equation}
+\mathcal{L}_{data} = \frac{1}{N} \sum_{i=1}^{N} (y_i - \hat{y}_i)^2
+\end{equation}
+
+The weight of this component, $\lambda_{data}$, can be adjusted to control the importance of fitting the data in the training process, usually by setting it to a value between 0 and 1.
+
+\subsubsection*{The physics loss}
+This part of the loss function is the real innovation of PINNs. It acts as a regularization term that penalizes the network if its predictions violate the governing differential equation. The physics loss is calculated by substituting the network's predictions into the governing equations, and measuring how much they deviate from satisfying those equations. If a system is governed by a generalized equation $\mathcal{F}(x, \dot{x}, \ddot{x}, t) = 0$, the physics loss is calculated as the mean squared residual of this equation:
+
+\begin{equation}
+    \mathcal{L}_{phys} = \frac{1}{M} \sum_{j=1}^{M} |\mathcal{F}(x_{pred}(t_j), \dot{x}_{pred}(t_j), \ddot{x}_{pred}(t_j), t_j)|^2
+\end{equation}
+
+The weight of this component, $\lambda_{physics}$, can also be adjusted to control the importance of satisfying the physical laws in the training process, however careful attention must be paid when setting this parameter. If it is set too high, the network tends to converge to a trivial solution, usually $0 = 0$, because it minimizes the loss function more easily than fitting the empirical data. In that case, the network will collapse to this trivial state, rather than capturing the actual physical dynamics of the system \cite{RAISSI2019686}.
+
+\section{Van der Pol Oscillator}
+The Van der Pol oscillator is a classic example of a non-conservative dynamical system characterized by nonlinear damping. Originally developed to model the behavior of vacuum tube circuits, it is widely used today as a benchmark for system identification due to its complex dynamic behavior. The system is governed by the following second-order ordinary differential equation:
+
+\begin{equation}
+\ddot{x} - \mu (1 - x^2) \dot{x} + x = 0
+\end{equation}
+
+where $x$ represents the position and $\mu$ is a scalar parameter that represents the nonlinearity of the system.\\
+
+The fundamental mechanism of the oscillator lies in its nonlinear damping term, $\mu(1 - x^2)\dot{x}$. When the amplitude is small, the damping acts negatively which gives energy to the system, increasing the oscillations. However, when the amplitude is large, the damping becomes positive, dissipating energy and reducing the oscillations. These continuous balancing forces the system to converge to a closed loop limit cycle. For larger values of $\mu$, the system produces sudden, sharp transitions. This behavior, combined with the noise of the measurement data, makes the Van der Pol oscillator an excellent test case for evaluating the performance of PINNs \cite{doi:10.1137/19M1274067}.
+

@@ -105,7 +105,7 @@ while m_idx <= N_menetek
             
             T_motor_fun = @(t) T_pos .* (t >= t1 & t <= t2) + T_neg .* (t >= t3 & t <= t4) + (0.7 * T_pos) .* (t >= t5 & t <= t6) + (0.8 * T_neg) .* (t >= t7 & t <= t8);
     end
-    % 4. Differenciálegyenlet megoldása (beépített fizikai korlátokkal)
+    % 4. Differenciálegyenlet megoldása
     ode_ev = @(t, y) evWheelDynamics(t, y, T_motor_fun, mu_fun, p);
     [~, y_tiszta] = ode45(ode_ev, t_vec, y0);
     
