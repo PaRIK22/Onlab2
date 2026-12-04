@@ -1,53 +1,57 @@
-\chapter{Implementation and Network Limitations}
+\chapter{Implementation and Results}
 \label{sec:Implementation of the PINN}
 \section{Implementation of the PINN}
-In this chapter, I will present the implementation of a PINN. During the entire project I used Matlab, heavily depending on the Deep Learning Toolbox, to create the network, perform automatic differentiation and to train the model.
+In this chapter, I will present the  MATLAB implementation of a PINN model,  which I used throughout the project. During the entire project I heavily relied on the Deep Learning Toolbox, to create the network, perform automatic differentiation and to train the model.
 
-\subsection{Data generation and preprocessing}
-To evaluate the performance of the Physics-Informed Neural Network, I had to create a dataset, that shows similarities to real measurement data. As previously mentioned, the system I investigated is a Van der Pol oscillator, with a time dependent nonlinearity:
+\subsection{Data Generation and Preprocessing}
+To evaluate the parameter identification capabilities of the network, I had to create a dataset, that shows similarities to real measurement data. As previously mentioned, the system I investigated is a Van der Pol oscillator, with a time dependent nonlinearity:
 
 \begin{equation}
-    \mu(t) = 1.5 - 0.05 \cdot t 
+    \mu(t) = a - b \cdot t = 1.5 - 0.05 \cdot t
 \end{equation}
+where $a$ and $b$ are the learnable parameters that the network has to recover. In one of the dual-output network test cases, I used a constant $\mu = 1.5 $ value.
 
-First, the ideal, noise-free data was generated, over a time domain of $t \in [0, 20]$ seconds, with a time step of $\Delta t = 0.01$ s. This was achieved by Matlab built in differential equation solver, \texttt{ode45}, which is based on the Runge-Kutta method. The initial conditions were set to $x(0) = 0.1$ and $\dot{x}(0) = 0$.
+First, the ideal, noise-free data was generated, over a time domain of $t \in [0, 25]$ seconds, with  MATLAB's built- in differential equation solver,  which is based on the Runge-Kutta method. The initial conditions were set to $x(0) = 0.1$ and $\dot{x}(0) = 0$. Depending on the experiment, the measurement grid was either dense or sparse, supplemented by collocation points for evaluating the differential equation.
 
-From this ideal dataset, I created a realistic noisy measurement data, by adding a Gaussian noise, with a standard deviation of 0.1. After that, the data had to be converted into unformatted dlarray object, with 'CB' dimension labels, because this is necessary for the customization of the training loop in Matlab.
+From this ideal dataset, I  created realistic noisy measurement data by adding Gaussian noise, typically with a standard deviation of 0.001, as well as higher noise levels in some test cases. Finally, the time and measurement vectors were converted into formatted \texttt{dlarray} objects with \texttt{'CB'} dimension labels, which is required for automatic differentiation and custom training loops in MATLAB.
 
 \subsection{Network Architecture Definition}
 
-The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 hidden layers, each containing 20 neurons, and using the tanh activation function, to add nonlinearity to the system. Later, the amount of neurons were decreased to test the limitations of the network, but I will talk about the results in the next chapter. Finally, the last layer of the network is the output layer, which produces the prediction of the position $x$.\\
+The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 or 3 hidden layers, each containing 32 or 64 neurons, and using the $\tanh$ activation function to ensure smooth higher-order derivatives. 
 
-The network also had to be implemented as a custom Matlab object, called \texttt{dlnetwork}, because that enables the use of automatic differentiation, and the customization of the training loop, as mentioned previously.
+Depending on the identification approach, I implemented two different output structures. In the explicit learnable parameter approach, the output layer only has a single neuron,predicting the position, while the unknown parameters are stored in a separate \texttt{dlarray} object, which is updated during the training process. In the dual-output approach, the output layer has two neurons, one for the predicted position and the other is for the estimated profile of $\mu$.
 
-\subsection{The custom training loop}
+The network also had to be implemented as a custom Matlab object, called \texttt{dlnetwork}, because that enables the use of automatic differentiation and the customization of the training loop.
 
-Usually, for regular deep learning problems, Matlab provides a built in function for the training of the network, called \texttt{trainNetwork}. However, PINNs require a custom training loop, to also evaluate the physics loss alongside the data loss in each iteration.\\
+\subsection{The Hybrid Custom Training Loop}
 
-The network I created was trained for 5000 epochs, with a learning rate of 0.005, and that turned out to be enough for the convergence of the model. I used the built in Adam optimizer algorithm, which made it possible to track the current momentum of the optimizer, with the tracking of trailing average and squared trailing average.\\
+Usually, for regular deep learning problems, MATLAB provides a built-in function for the training of the network, however, inverse PINNs require a custom training loop, to jointly evaluate the physics loss, the data loss and the gradients of the physical parameters in each iteration.
 
-During each epoch, the \texttt{dfeval} function was called to evaluate the custom loss function, which returned both the current total loss, and the gradients of the loss. This made it possible for the Adam optimizer to update the weights and biases of the network.\\
+To achieve fast and accurate convergence, I implemented a two-stage optimization strategy. In the first stage, the built in Adam optimizer is used with a learning rate of $0.001$. At the start of this phase there is an initial warmup, (the first 2000 epochs), where $\lambda_{phys}$ is set to 0, and only the network weights are updated so that the network first fits the data. After the warmup phase, $\lambda_{phys}$ is activated and both the network weights and the physical parameters are updated. In the second stage, the network and the learnable parameters are packed into a cell array and fine-tuned with the built-in L-BFGS quasi-Newton optimizer. This allows the optimizer to refine both the trajectory and the physical parameters to high precision.
 
 \newpage
-\subsection{The composite loss function}
+\subsection{The Composite Loss Function}
 
-The core of the implementation lies in the custom training function, called \texttt{pinnLoss}. This function calculates the data and physical loss and combines them into a total loss value. It also returns the gradients of the loss.\\
+The core of the implementation lies in the custom loss function, evaluated with \texttt{dlfeval}. First, the \texttt{forward} function computes the predicted position at the measurement points, and the data loss is calculated using Mean Squared Error between the predictions and the measurements.
 
-First, with the \texttt{forward} function the network calculates the prediction of the position for the given time input. Then the data loss is calculated  using the Mean Squared Error between the predicted positions and the actual noisy data.\\
-
-To calculate the physics loss, the function uses the \texttt{dlgradient} function to perform automatic differentiation. This allows the calculation of the first and second derivatives of the position with respect to time. With these derivatives, the function can evaluate the Van der Pol equation:
+Next, to calculate the physics loss at the collocation points, I used \texttt{dlgradient} to obtain the first and second order derivatives of the predicted position with respect to time. Using  either the learnable parameters, or the second network output, the Van der Pol residual is evaluated as:
 
 \begin{equation}
-    \mu(t) = 1.5 - 0.05 \cdot t 
+    r_{phy} = a_{pred} - \mu_{eff}(t) \cdot (1 - x_{pred}^2) \cdot v_{pred} + x_{pred}
 \end{equation}
+and the physics loss is obtained as the mean of the squared residuals.
 
+In addition to the data and physics losses, an initial condition loss term is included at $t = 0$ with weight $\lambda_{ic} = 0.1$ to enforce $x(0) = 0.1$ and $\dot{x}(0) = 0$:
 \begin{equation}
-    a_{phy} = a_{pred} - \mu(t) \cdot (1-x_{pred}^2) \cdot v_{pred} + x_{pred}
+    \mathcal{L}_{ic} = \lambda_{ic} \left( (x_{pred}(0) - 0.1)^2 + v_{pred}(0)^2 \right)
 \end{equation}
 
-The physics loss is the mean of the squared residuals and the total loss is the sum of the data loss and the physics loss multiplied by the $\lambda_{phys}$ weighting factor, to prevent the network from overfitting to the physical constraints.
+The total loss is formed by the weighted sum of these components:
+\begin{equation}
+    \mathcal{L} = \mathcal{L}_{data} + \lambda_{phys} \mathcal{L}_{phys} + \mathcal{L}_{ic}
+\end{equation}
 
-\section{Network Limitations}
+Finally, \texttt{dlgradient} calculates the gradients of the total loss value.
 
 \subsection{First results}
 
