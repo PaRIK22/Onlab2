@@ -60,6 +60,26 @@ This part of the loss function is the real innovation of PINNs. It acts as a reg
 
 The weight of this component, $\lambda_{physics}$, can also be adjusted to control the importance of satisfying the physical laws in the training process, however careful attention must be paid when setting this parameter. If it is set too high, the network tends to converge to a trivial solution, usually $0 = 0$, because it minimizes the loss function more easily than fitting the empirical data. In that case, the network will collapse to this trivial state, rather than capturing the actual physical dynamics of the system \cite{RAISSI2019686}.
 
+\section{Inverse Problems and Learnable Parameters in PINNs}
+
+Mathematical problems which can be solved by PINNs can be divided into two main categories: forward and inverse problems \cite{RAISSI2019686}. In forward problems, the goal of the network is to predict the behavior of the system, while all of the parameters of the physical equations are known. On the other hand, in inverse problems some physical parameters of the system are unknown, and the goal is to identify these values from measurement data \cite{Karniadakis2021}.
+
+One of the biggest advantages of Physics-Informed Neural Networks is that  they are able to solve inverse problems, without major changes in the training process. Instead of using the uncertain parameters as fixed values in the physical equations, the network can learn the trajectory of the system and the unknown parameters simultaneously \cite{RAISSI2019686}.
+
+\subsection{Explicit Learnable Parameters}
+If the mathematical form of the unknown parameters is known, the constants can be defined as \textit{learnable parameters}. In that case, during the training process the system calculates the gradients of the loss function with respect to the learnable parameters alongside the weights and biases of the neurons. The data loss of the network forces the system to fit the measurement data, while the physics loss adjusts the learnable parameters so that the predicted derivatives satisfy the physical equations \cite{yazdani2020systems}.
+
+During the training process, there are two significant challenges while learning the parameters of a system. The first one is that at the beginning of the training, the weights and biases of the network are initialized randomly, and the derivatives of the predictions are also inaccurate. If the physical parameters are updated  immediately, these derivatives can push the learnable parameters to a local minimum, which can lead to a false identification. To avoid this, the training process can be separated into two phases. At the start of the training process  $\lambda_{physics}$ is set to 0, to allow the network to fit the measurement data before changing the physical parameters. After this warmup phase, $\lambda_{physics}$ can be increased to allow the network to adjust the physical parameters too \cite{yazdani2020systems}.
+
+The second one is that if there are multiple learnable parameters, they can have different scales, and their gradients can also differ significantly, which can cause a slower convergence. To avoid this, the learnable parameters can be normalized to a similar scale using fixed scaling factors, which automatically balances their gradients during backpropagation and ensures a more stable training process \cite{wang2023experts}.
+
+\subsection{Learning Parameters as a Network Output}
+
+In some cases, we may not know in advance whether a parameter of a physical system is constant, linear or described by a more complex function. In these situations, it is possible to predict the unknown parameter as a second output of the network, instead of defining it as a learnable parameter \cite{Karniadakis2021}.
+
+A parameter can be learned without direct measurement data available for it, solely through the physics loss. In this case,  the network can predict the unknown parameter with unwanted oscillations, so it is recommended to add an extra regularization term to the loss function to penalize the first- or second-order derivatives of the predicted parameter. Assuming that the parameter changes smoothly over time, this regularization suppresses oscillations without prior knowledge of the exact form of the parameter.
+
+
 \section{Van der Pol Oscillator}
 The Van der Pol oscillator is a classic example of a non-conservative dynamical system characterized by nonlinear damping. Originally developed to model the behavior of vacuum tube circuits, it is widely used today as a benchmark for system identification due to its complex dynamic behavior. The system is governed by the following second-order ordinary differential equation:
 
@@ -67,7 +87,7 @@ The Van der Pol oscillator is a classic example of a non-conservative dynamical 
 \ddot{x} - \mu (1 - x^2) \dot{x} + x = 0
 \end{equation}
 
-where $x$ represents the position and $\mu$ is a scalar parameter that represents the nonlinearity of the system.\\
+where $x$ represents the position and $\mu$ is a scalar parameter that represents the nonlinearity of the system.
 
 The fundamental mechanism of the oscillator lies in its nonlinear damping term, $\mu(1 - x^2)\dot{x}$. When the amplitude is small, the damping acts negatively which gives energy to the system, increasing the oscillations. However, when the amplitude is large, the damping becomes positive, dissipating energy and reducing the oscillations. These continuous balancing forces the system to converge to a closed loop limit cycle. For larger values of $\mu$, the system produces sudden, sharp transitions. This behavior, combined with the noise of the measurement data, makes the Van der Pol oscillator an excellent test case for evaluating the performance of PINNs \cite{doi:10.1137/19M1274067}.
 
