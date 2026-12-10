@@ -1,0 +1,22 @@
+Comparing Figure~\ref{fig:sparse50_params} with Figure~\ref{fig:lbfgs_nowarmup}, the benefit of the warmup phase is immediately clear: keeping $a$ and $b$ fixed during the first 2000 epochs lets the network fit the 50 measurements first, and once $\lambda_{phys}$ is activated, both parameters converge smoothly without collapsing toward zero. In Figure~\ref{fig:sparse50_loss}, the role of L-BFGS is also clearly visible: during the late Adam iterations (between 8000 and 15{,}000), the loss oscillates around $10^{-4}$, whereas activating L-BFGS at iteration 15{,}000 instantly eliminates the oscillations and reduces the total loss to $2.72 \times 10^{-5}$ (with a data loss of $8.19 \times 10^{-6}$ and initial condition loss of $6.19 \times 10^{-10}$).
+
+As a result, even from 500 times fewer measurement points ($N_{data} = 50$ instead of 25{,}001) and fewer total iterations (16{,}000 instead of 25{,}000), the hybrid collocation approach achieved the highest accuracy of all tested configurations: $a = 1.5006$ ($0.04\%$ error) and $b = 0.0493$ ($1.32\%$ error). As shown in Figure~\ref{fig:sparse50_traj}, the predicted trajectory matches the ideal Van der Pol curve accurately across the entire 25-second interval. Table~\ref{tab:learnable_summary} summarizes the progression of the explicit learnable parameter experiments.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of the explicit learnable parameter identification results (targets: $a = 1.50$, $b = 0.05$)}
+\label{tab:learnable_summary}
+\vspace{0.2cm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Training Configuration} & $\boldsymbol{N_{data}}$ & \textbf{Iterations} & \textbf{Est.} $\boldsymbol{a}$ \textbf{(Err.)} & \textbf{Est.} $\boldsymbol{b}$ \textbf{(Err.)} \\
+\midrule
+Adam, shared LR, no scaling/warmup & $25{,}001$ & $25{,}000$ & $1.7117$ ($14.1\%$) & $0.0776$ ($55.1\%$) \\
+Adam, separate LRs + warmup & $25{,}001$ & $25{,}000$ & $1.5051$ ($0.34\%$) & $0.0535$ ($7.00\%$) \\
+Adam + L-BFGS, scaled, no warmup & $25{,}001$ & $9{,}500$ & $1.3586$ ($9.43\%$) & $0.0702$ ($40.4\%$) \\
+\textbf{Adam + L-BFGS, scaled, warmup + 5k coll.} & $\boldsymbol{50}$ & $\boldsymbol{16{,}000}$ & $\boldsymbol{1.5006}$ ($\boldsymbol{0.04\%}$) & $\boldsymbol{0.0493}$ ($\boldsymbol{1.32\%}$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

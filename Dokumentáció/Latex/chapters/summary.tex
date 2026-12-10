@@ -1,13 +1,18 @@
 %----------------------------------------------------------------------------
 \chapter{\osszefoglalas} % (Eredmények értékelése)
 %----------------------------------------------------------------------------
-This study focused on the design of a Physics-Informed Neural Network, to reconstruct the dynamics of a Van der Pol Oscillator. The network was forced to learn the underlying physics of the system alongside the data, by embedding the differential equation in the learning process.\\
 
-The results showed that the network was able to perform even with extreme noise levels regarding the training data, and was able to reconstruct the dynamics of the system with decreased amount of data points. However, I managed to find the limitations of the method, and was able to highlight these in chapter 3. When implementing a PINN, it is important to be aware of the weight of the physical loss, to avoid converging to the trivial solution. Also, we have to build a network with enough neurons, so the complexity of the system can be captured. Lastly, if the correct differential equations are unavailable, the method is not applicable correctly, and the results will be inaccurate.\\
+In this study, I focused on extending my previous work on PINNs, based on the results of that study, where I found that an inaccurate physical parameter can degrade the prediction of the network. The goal of this work was to identify the unknown value of $\mu$ from noisy measurements, extending PINNs from solving forward problems based on known physics, to solving parameter identification problems, while also learning the trajectory of the system.
 
-In the near future I plan to continue my research in this field, comparing the results of PINN with different approaches, and also trying out different use cases, to test the limitations of this method even further.\\
+Before the training of the network, I performed a Singular  Value Decomposition analysis on the Jacobian matrox of the system, to confirm that both parameters are identifiable. The results showed, that this is possible, and that the normalization of the parameters could be crucial for the stability of the training.
 
+In the first approach, I defined $a$ and $b$ as explicit learnable parameters. These experimetns confirmed my previous findings from SVD, that the scaling of the parameters can lead to a more stable training. Wwhile sing separate learning rates for the parameters solved the scaling issue, using parameter normalization, combined with a warmup phase and a combination of ADAM and L-BFGS optimizers, proved to be much more effective. The network was able to recover the parameters with high accuracy using only 50 noisy measurements.
 
+In the second approach, I implemented a dual-output PINN where the output of the network is used to predict both the state of the systemand the learnable parameter. To eliminate the periodic oscillations caused by the physics loss alone, I added a smoothness regularization term penalizing the first time derivative for constant damping ($\mu = 1.5$) and the second time derivative for time-varying damping ($\mu(t) = 1.5 - 0.05 \cdot t$). With this regularization, the network accurately reconstructed both the constant target and the linear ramp from 50 sparse measurements.
+
+Comparing these two approaches shows that they both have their strengths and weaknesses. If the unknown parameters are defined as learnable parameters, the exact analytical form of the parameter must be known in advance, but this approach can reach overall higher precision of the parameter estimation. On the other hand, if the unknown parameter is estimated as an output of the network, only the smoothness of the parameter needs to be assumed, which allows for discovering the shape of the value, and relies on tuning the smoothness regularization.
+
+In the future, I plan to extend these inverse PINN methods toward real-time Digital Twin applications, where slowly drifting physical parameters could be tracked continuously over longer operating periods in more complex engineering systems.
 
 % Keltezés, aláírás
 \vspace{0.5cm}

@@ -14,7 +14,7 @@ zaj_szint = 0.001;
 x_zajos = x_tiszta + zaj_szint * randn(size(x_tiszta));
 
 % B) FÜGGETLEN KOLLOKÁCIÓS PONTOK (Kizárólag a differenciálegyenlethez)
-N_coll = 50; 
+N_coll = 5000; 
 t_coll = linspace(0, 25, N_coll)';
 
 % dlarray formátum
@@ -41,10 +41,10 @@ scale_a = 1.0;
 scale_b = 0.01; 
 
 % Normalizált kezdeti paramétertipp
-params_phys = dlarray([1.5; 0.05]);
+params_phys = dlarray([1.0; 1.0]);
 
 %% 3. ELSŐ SZAKASZ: ADAM TANÍTÁS
-warmup_epochs = 2000; 
+warmup_epochs = 0; 
 adam_epochs = 15000;
 lbfgs_iterations = 500;
 global_learnRate = 0.001;

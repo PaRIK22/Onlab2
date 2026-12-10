@@ -80,7 +80,7 @@ for epoch = 1:adam_epochs
     loss_physics_history(epoch) = extractdata(loss_phys_val);
    
     if mod(epoch, 1000) == 0
-        fprintf('Adam Epoch %5d/%d | Hiba: %.5f | Fizikai Loss: %.5f | Átlag mu: %.4f\n', epoch, adam_epochs, loss_history(epoch), loss_physics_history(epoch), mu_mean_history(epoch));
+        fprintf('Adam Epoch %5d/%d | Hiba: %.5f | Fizikai Loss: %.5f | Átlag mu: %.4f\n', epoch, adam_epochs, loss_history(epoch), loss_physics_history(epoch));
     end
 end
 
@@ -110,7 +110,7 @@ for iter = 1:lbfgs_iterations
     
     if mod(iter, 100) == 0 || iter == lbfgs_iterations
         fprintf('L-BFGS Iter %4d/%d | Hiba: %.5f | Fizikai Loss: %.5f | Átlag mu: %.4f\n', ...
-            iter, lbfgs_iterations, loss_history(idx), loss_physics_history(idx), mu_mean_history(idx));
+            iter, lbfgs_iterations, loss_history(idx), loss_physics_history(idx));
     end
 end
 

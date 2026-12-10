@@ -1,7 +1,7 @@
 clear; clc; close all;
 
 %% 1. ADATGENERÁLÁS (25 001 pont, nincs külön kollokáció)
-dt = 0.001;
+dt = 0.01;
 t_meres = (0:dt:25)'; % Pontosan 25 001 db pont
 
 ode_func = @(t, x) [x(2); (1.5 - 0.05*t) * (1 - x(1)^2) * x(2) - x(1)];
@@ -98,12 +98,12 @@ grid on;
 
 subplot(1, 2, 2);
 plot(1:numEpochs, a_history, 'b-', 'LineWidth', 2); hold on;
-yline(1.5, 'b--', 'Valós a = 1.5', 'LineWidth', 1.5);
+yline(1.5, 'b--', 'Target a = 1.5', 'LineWidth', 1.5);
 plot(1:numEpochs, b_history, 'r-', 'LineWidth', 2);
-yline(0.05, 'r--', 'Valós b = 0.05', 'LineWidth', 1.5);
-title('Fizikai paraméterek alakulása');
-xlabel('Epoch'); ylabel('Paraméter érték');
-legend('Becsült a(t)', 'Valós a', 'Becsült b(t)', 'Valós b', 'Location', 'best');
+yline(0.05, 'r--', 'Target b = 0.05', 'LineWidth', 1.5);
+title('Parameter Trajectories (a = 1.7014, b = 0.0742)');
+xlabel('Epoch'); ylabel('Parameter value');
+legend('Estimated a(t)', 'Target a', 'Estimated b(t)', 'Target b', 'Location', 'best');
 grid on;
 
 %% 6. EGYESÍTETT VESZTESÉGFÜGGVÉNY

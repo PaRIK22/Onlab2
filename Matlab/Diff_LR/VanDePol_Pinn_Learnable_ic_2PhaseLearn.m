@@ -3,7 +3,7 @@ clear; clc; close all;
 %0.001 a=1.5051, b=0.535, epoch 25000, 25000 adat
 
 %% 1. ADATGENERÁLÁS 
-dt = 0.001;
+dt = 0.01;
 t_meres = (0:dt:25)';
 
 ode_func = @(t, x) [x(2); (1.5 - 0.05*t) * (1 - x(1)^2) * x(2) - x(1)];
