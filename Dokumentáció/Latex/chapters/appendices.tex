@@ -10,7 +10,7 @@
 \numberwithin{lstlisting}{section}
 %\numberwithin{tabular}{section}
 
-In the appendix, I would like to include the core MATLAB implementations used for the SVD condition number analysis, the learnable parameter identification, and the dual-output network loss formulation (plotting and logging commands are omitted for brevity).
+In the appendix, I would like to include the core MATLAB implementations used for the SVD condition number analysis, the learnable parameter identification, and the dual-output network loss formulation (plotting and logging commands are omitted).
 
 \section*{SVD and Condition Number Analysis}
 
@@ -104,7 +104,7 @@ end
 lbfgs_state = [];
 learnablesCell = {net, params_phys};
 lossFcn = @(pCell) dlfeval(@evalLossColloc, pCell, ...
-    T_data_dl, X_data_dl, T_coll_dl, 0.2, scale_a, scale_b);
+    T_data_dl, X_data_dl, T_coll_dl, lambda_phys, scale_a, scale_b);
 
 for iter = 1:lbfgs_iterations
     [learnablesCell, lbfgs_state] = ...
@@ -181,7 +181,8 @@ function [loss, gradsCell] = evalLoss2Output(paramsCell, ...
     % Initial condition loss
     loss_ic = 0.1 * ((x_coll(1) - 0.1)^2 + v_coll(1)^2);
 
-    % Smoothness regularization (use dmu_dt with weight 10 for constant mu)
+    % Smoothness regularization
+    % (use dmu_dt with weight 10 for constant mu)
     dmu_dt = dlgradient(sum(mu_coll, 'all'), t_coll, ...
         'EnableHigherDerivatives', true);
     d2mu_dt2 = dlgradient(sum(dmu_dt, 'all'), t_coll, ...

@@ -1,23 +1,23 @@
 \chapter{Implementation and Results}
 \label{sec:Implementation of the PINN}
 \section{Implementation of the PINN}
-In this chapter, I will present the  MATLAB implementation of a PINN model,  which I used throughout the project. During the entire project I heavily relied on the Deep Learning Toolbox, to create the network, perform automatic differentiation and to train the model.
+In this chapter, I will present the MATLAB implementation of a PINN model, which I used throughout the project. During the entire project I heavily relied on the Deep Learning Toolbox to create the network, perform automatic differentiation and to train the model.
 
 \subsection{Data Generation and Preprocessing}
-To evaluate the parameter identification capabilities of the network, I had to create a dataset, that shows similarities to real measurement data. As previously mentioned, the system I investigated is a Van der Pol oscillator, with a time dependent nonlinearity:
+To evaluate the parameter identification capabilities of the network, I had to create a dataset that shows similarities to real measurement data. As previously mentioned, the system I investigated is a Van der Pol oscillator, with a time-dependent nonlinearity:
 
 \begin{equation}
     \mu(t) = a - b \cdot t = 1.5 - 0.05 \cdot t
 \end{equation}
 where $a$ and $b$ are the learnable parameters that the network has to recover. In one of the dual-output network test cases, I used a constant $\mu = 1.5 $ value.
 
-First, the ideal, noise-free data was generated, over a time domain of $t \in [0, 25]$ seconds, with  MATLAB's built-in differential equation solver,  which is based on the Runge-Kutta method. The initial conditions were set to $x(0) = 0.1$ and $\dot{x}(0) = 0$. Depending on the experiment, the measurement grid was either dense or sparse, supplemented by collocation points for evaluating the differential equation.
+First, the ideal, noise-free data was generated over a time domain of $t \in [0, 25]$ seconds with MATLAB's built-in differential equation solver, which is based on the Runge-Kutta method. The initial conditions were set to $x(0) = 0.1$ and $\dot{x}(0) = 0$. Depending on the experiment, the measurement grid was either dense or sparse, supplemented by collocation points for evaluating the differential equation.
 
-From this ideal dataset, I  created realistic noisy measurement data by adding Gaussian noise, typically with a standard deviation of 0.001, as well as higher noise levels in some test cases. Finally, the time and measurement vectors were converted into formatted \texttt{dlarray} objects with \texttt{'CB'} dimension labels, which is required for automatic differentiation and custom training loops in MATLAB.
+From this ideal dataset, I created realistic noisy measurement data by adding Gaussian noise, typically with a standard deviation of 0.001. Finally, the time and measurement vectors were converted into formatted \texttt{dlarray} objects with \texttt{'CB'} dimension labels, which is required for automatic differentiation and custom training loops in MATLAB.
 
 \subsection{Network Architecture Definition}
 
-The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 or 3 hidden layers, each containing 32 or 64 neurons, and using the $\tanh$ activation function to ensure smooth higher-order derivatives. 
+The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 or 3 hidden layers, each containing 32 neurons, and using the $\tanh$ activation function to ensure smooth higher-order derivatives. 
 
 Depending on the identification approach, I implemented two different output structures. In the explicit learnable parameter approach, the output layer only has a single neuron, predicting the position, while the unknown parameters are stored in a separate \texttt{dlarray} object, which is updated during the training process. In the dual-output approach, the output layer has two neurons, one for the predicted position and the other is for the estimated profile of $\mu$.
 
@@ -27,28 +27,28 @@ The network also had to be implemented as a custom MATLAB object, called \texttt
 
 Usually, for regular deep learning problems, MATLAB provides a built-in function for the training of the network, however, inverse PINNs require a custom training loop, to jointly evaluate the physics loss, the data loss and the gradients of the physical parameters in each iteration.
 
-To achieve fast and accurate convergence, I implemented a two-stage optimization strategy. In the first stage, the built-in Adam optimizer is used with a learning rate of $0.001$. At the start of this phase there is an initial warmup (the first 2000 epochs), where $\lambda_{phys}$ is set to 0, and only the network weights are updated so that the network first fits the data. After the warmup phase, $\lambda_{phys}$ is activated and both the network weights and the physical parameters are updated. In the second stage, the network and the learnable parameters are packed into a cell array and fine-tuned with the built-in L-BFGS quasi-Newton optimizer. This allows the optimizer to refine both the trajectory and the physical parameters to high precision.
+To achieve faster and more accurate convergence, I used a two-step training process. In the first stage, the built-in Adam optimizer is used with a learning rate of $0.001$. At the start of this phase there is an initial warmup (typically the first 1000--2000 epochs), where $\lambda_{phys}$ is set to 0, and only the network weights are updated so that the network first fits the data. After the warmup phase, $\lambda_{phys}$ is activated and both the network weights and the physical parameters are updated. In the second stage, the network and the learnable parameters are packed into a cell array and fine-tuned with the built-in L-BFGS quasi-Newton optimizer. This allows the optimizer to refine both the trajectory and the physical parameters more accurately.
 
 \newpage
 \subsection{The Composite Loss Function}
 
 The core of the implementation lies in the custom loss function, evaluated with \texttt{dlfeval}. First, the \texttt{forward} function computes the predicted position at the measurement points, and the data loss is calculated using Mean Squared Error between the predictions and the measurements.
 
-Next, to calculate the physics loss at the collocation points, I used \texttt{dlgradient} to obtain the first and second order derivatives of the predicted position with respect to time. Using  either the learnable parameters, or the second network output, the Van der Pol residual is evaluated as:
+Next, to calculate the physics loss at the collocation points, I used \texttt{dlgradient} to obtain the first and second-order derivatives of the predicted position with respect to time. Using either the learnable parameters or the second network output, the Van der Pol residual is evaluated as:
 
 \begin{equation}
-    r_{phy} = a_{pred} - \mu_{eff}(t) \cdot (1 - x_{pred}^2) \cdot v_{pred} + x_{pred}
+    r_{phys} = \ddot{x}_{pred} - \mu_{eff}(t) \cdot (1 - x_{pred}^2) \cdot \dot{x}_{pred} + x_{pred}
 \end{equation}
 and the physics loss is obtained as the mean of the squared residuals.
 
 In addition to the data and physics losses, an initial condition loss term is included at $t = 0$ with weight $\lambda_{ic} = 0.1$ to enforce $x(0) = 0.1$ and $\dot{x}(0) = 0$:
 \begin{equation}
-    \mathcal{L}_{ic} = \lambda_{ic} \left( (x_{pred}(0) - 0.1)^2 + v_{pred}(0)^2 \right)
+    \mathcal{L}_{ic} = (x_{pred}(0) - 0.1)^2 + \dot{x}_{pred}(0)^2
 \end{equation}
 
 The total loss is formed by the weighted sum of these components:
 \begin{equation}
-    \mathcal{L} = \mathcal{L}_{data} + \lambda_{phys} \mathcal{L}_{phys} + \mathcal{L}_{ic}
+    \mathcal{L} = \mathcal{L}_{data} + \lambda_{phys} \mathcal{L}_{phys} + \lambda_{ic} \mathcal{L}_{ic}
 \end{equation}
 
 Finally, \texttt{dlgradient} calculates the gradients of the total loss value.
@@ -57,13 +57,13 @@ Finally, \texttt{dlgradient} calculates the gradients of the total loss value.
 
 Before training a network to learn unknown parameters, it is important to check whether the parameters can be identified from the trajectory of the system. To test this, I performed a Singular Value Decomposition (SVD) analysis in MATLAB.
 
-First, I simulated the reference trajectory of the Van der Pol oscillator, similarly to the data generation process during training. Next, I constructed the Jacobian matrix of the differential equation residual with respect to the two unknown parameters, $a$ and $b$. Taking the partial derivatives of the Van der Pol equation  with respect to $a$ and $b$ gives the two columns of the Jacobian matrix:
+First, I simulated the reference trajectory of the Van der Pol oscillator, similarly to the data generation process during training. Next, I constructed the Jacobian matrix of the differential equation residual with respect to the two unknown parameters, $a$ and $b$. Taking the partial derivatives of the Van der Pol equation with respect to $a$ and $b$ gives the two columns of the Jacobian matrix:
 
 \begin{equation}
-    J_a = -(1 - x^2) \cdot v, \qquad J_b = t \cdot (1 - x^2) \cdot v
+    J_a = -(1 - x^2) \cdot \dot{x}, \qquad J_b = t \cdot (1 - x^2) \cdot \dot{x}
 \end{equation}
 
-Based on these vectors, I created two matrices, one with the original values, and one with the normalized values, where each column is divided by its own Euclidean norm. Then I applied MATLAB's built-in \texttt{svd} function to both matrices to obtain their singular values ($\sigma_1$ and $\sigma_2$) and calculated the condition number of both matrices as:
+Based on these vectors, I created two matrices, one with the original values and one with the normalized values, where each column is divided by its own Euclidean norm. Then I applied MATLAB's built-in \texttt{svd} function to both matrices to obtain their singular values ($\sigma_1$ and $\sigma_2$) and calculated the condition number of both matrices as:
 
 \begin{equation}
     \kappa = \frac{\sigma_1}{\sigma_2}
@@ -88,7 +88,7 @@ Normalized ($\mathbf{J}_{norm}$) & $1.39$ & $0.27$ & $5.11$ \\
 
 It is visible in Table~\ref{tab:svd_results} that $\sigma_2$ is clearly greater than zero in both cases, which confirms that both $a$ and $b$ are identifiable from the trajectory. However, in the unscaled case the condition number is significantly higher. Looking at the right singular vector matrix $\mathbf{V}$ of the unscaled Jacobian:
 \begin{equation}
-    \mathbf{V} = \begin{bmatrix} 0.0572 & 0.9984 \\ -0.9984 & 0.0573 \end{bmatrix}
+    \mathbf{V} = \begin{bmatrix} 0.0573 & 0.9984 \\ -0.9984 & 0.0573 \end{bmatrix}
 \end{equation}
 it can be seen that the dominant direction corresponds to the $b$ parameter. This comes from the fact that $J_b$ is multiplied by the time $t$, so its magnitude is much larger than $J_a$, even though the actual value of $b = 0.05$ is much smaller than $a = 1.5$.
 
@@ -100,7 +100,7 @@ In this section, I will present the results of identifying the unknown parameter
 
 \subsection{Effect of Parameter Scaling and Separate Learning Rates}
 
-To verify the results of the condition number analysis, I first trained the network without normalizing the parameters, using a single learning rate of $0.002$ for both the network weights and the physical parameters. The network had 2 hidden layers, each with 32 neurons, and was trained for 25000 epochs on 25000 data points with a noise level of $0.001$. The parameter trajectories found by the network can be seen in Figure~\ref{fig:adam_unscaled_params}.
+To verify the results of the condition number analysis, I first trained the network without normalizing the parameters, using a single learning rate of $0.002$ for both the network weights and the physical parameters. The network had 2 hidden layers, each with 32 neurons, and was trained for 25000 epochs on 25001 data points with a noise level of $0.001$, starting from the initial values $a_0 = 0$ and $b_0 = 0$. The parameter trajectories found by the network can be seen in Figure~\ref{fig:adam_unscaled_params}.
 
 \begin{figure}[ht]
     \centering
@@ -109,9 +109,9 @@ To verify the results of the condition number analysis, I first trained the netw
     \label{fig:adam_unscaled_params}
 \end{figure}
 
-As it can be seen in Figure~\ref{fig:adam_unscaled_params}, the training without normalization is very unstable at the beginning. The $b$ parameter is oscillating from the start, while $a$ drops to a negative value and after overshoots the target. Even after the training, the network was unable to find the eact parameter values, ending at $a = 1.7117$ ($14.1\%$ error) and $b = 0.0776$ ($55.1\%$ error).
+As it can be seen in Figure~\ref{fig:adam_unscaled_params}, the training without normalization is very unstable at the beginning. The $b$ parameter is oscillating from the start, while $a$ drops to a negative value and then overshoots the target. Even after the training, the network was unable to find the exact parameter values, ending at $a = 1.7117$ ($14.1\%$ error) and $b = 0.0776$ ($55.1\%$ error).
 
-One possible way to handle the different scales without normalization is to assign separate learning rates to each learnable parameter in the Adam optimizer. In this test, I set $\eta_a = 0.005$ for $a$ and a ten times smaller learning rate $\eta_b = 0.0005$ for $b$, combined with a 2000-epoch warmup phase.  The goal of the warmup phase is to allow the network to learn solely from the measurement data during the initial epochs, helping to avoid large oscillations in the physical parameters when physics-based training begins (its effect is analyzed in more detail in the next section). The results of this approach are shown in Figure~\ref{fig:adam_diff_lr}.
+One possible way to handle the different scales without normalization is to assign separate learning rates to each learnable parameter in the Adam optimizer. In this test, I initialized the parameters at $a_0 = 1.0$ and $b_0 = 0.01$, and set $\eta_a = 0.005$ for $a$ and a ten times smaller learning rate $\eta_b = 0.0005$ for $b$ combined with a 2000-epoch warmup phase. The goal of the warmup phase is to allow the network to learn solely from the measurement data during the initial epochs, helping to avoid large oscillations in the physical parameters when physics-based training begins (its effect is analyzed in more detail in the next section). The results of this approach are shown in Figure~\ref{fig:adam_diff_lr}.
 
 \begin{figure}[ht]
     \centering
@@ -124,9 +124,15 @@ It is visible in Figure~\ref{fig:adam_diff_lr} that using a smaller learning rat
 
 \subsection{Warmup Phase and Hybrid Adam + L-BFGS Optimization}
 
-To overcome the limitations of the Adam-only approach, which were mentioned in the previous section, I added parameter normalization to the process, so the learnable parameters could be learnt with a single learning rate. I also added collocation points to the training process, to decrease the number of required measurement points. Also, a second-order L-BFGS optimizer was implemented at the end of the training process for fine tuning.
+To overcome the limitations of the Adam-only approach, which were mentioned in the previous section, I added parameter normalization to the process, so the learnable parameters could be learned with a single learning rate. I also added collocation points to the training process to decrease the number of required measurement points. A second-order L-BFGS optimizer was implemented at the end of the training process for fine-tuning.
 
-First, I tested the importance of the previously mentioned warmup phase in this hybrid setup by turning on the physics loss ($\lambda_{phys} = 1.0$) immediately from the first epoch, starting from the normalized initial guess $[1.5, 0.05]$. The resulting parameter trajectories can be seen in Figure~\ref{fig:lbfgs_nowarmup}.
+Instead of optimizing the physical parameters directly, the network updates two normalized learnable variables, $\tilde{a}$ and $\tilde{b}$, which are multiplied by fixed scaling factors inside the physics loss, allowing the network to use a single learning rate for both parameters:
+\begin{equation}
+    a = s_a \cdot \tilde{a}, \qquad b = s_b \cdot \tilde{b}
+\end{equation}
+where $s_a = 1.0$ and $s_b = 0.01$.
+
+First, I tested the importance of the previously mentioned warmup phase in this hybrid setup on 50 sparse measurement points by turning on the physics loss ($\lambda_{phys} = 1.0$) immediately from the first epoch. Even when initialized directly at the true parameter values ($a_0 = 1.5$, $b_0 = 0.05$), the parameters were unable to converge properly. The resulting parameter trajectories can be seen in Figure~\ref{fig:lbfgs_nowarmup}.
 
 \begin{figure}[ht]
     \centering
@@ -135,31 +141,33 @@ First, I tested the importance of the previously mentioned warmup phase in this 
     \label{fig:lbfgs_nowarmup}
 \end{figure}
 
-As it can be seen in Figure~\ref{fig:lbfgs_nowarmup}, at the start of the training, the randomly initialized network produces inaccurate derivatives, which immediately pulls $a$ down to around $0.9$, while pushing $b$ up over $0.3$.  Even after 15000 Adam epochs and 1000 L-BFGS iterations, the parameters cannot reach the exact values, ending at a local minimum of $a = 1.7535$ ($16.9\%$ error) and $b = 0.0756$ ($51.1\%$ error). This confirms, that the warmup phase can result in a significant improvement in the accuracy of the parameter identification.
+As it can be seen in Figure~\ref{fig:lbfgs_nowarmup}, at the start of the training, the randomly initialized network produces inaccurate derivatives, which immediately pull $a$ down to around $0.9$, while pushing $b$ up over $0.3$. Even after 15000 Adam epochs and 1000 L-BFGS iterations, the parameters cannot reach the exact values, ending at a local minimum of $a = 1.7535$ ($16.9\%$ error) and $b = 0.0756$ ($51.1\%$ error). This confirms that the warmup phase can result in a significant improvement in the accuracy of the parameter identification.
 
-Next, I combined the 2000-epoch warmup phase with parameter normalization, collocation points and L-BFGS fine-tuning. Instead of differentiating at every measurement timestamp, I used only $N_{data} = 50$ sparse noisy measurement points to evaluate the data loss, while enforcing the Van der Pol equation on $N_{coll} = 5000$ independent collocation points. The network had 3 hidden layers with 32 neurons each, initialized from the normalized initial guess $[1.0, 1.0]$ ($a_0 = 1.0$, $b_0 = 0.01$), and was trained for 15000 Adam epochs followed by 1000 L-BFGS iterations. The results are shown in Figures~\ref{fig:sparse50_params}, \ref{fig:sparse50_traj}, and \ref{fig:sparse50_loss}.
+Next, I combined the 2000-epoch warmup phase with parameter normalization, collocation points and L-BFGS fine-tuning. Instead of differentiating at every measurement timestamp, I used only $N_{data} = 50$ sparse noisy measurement points to evaluate the data loss, while enforcing the Van der Pol equation on $N_{coll} = 5000$ independent collocation points. The network had 3 hidden layers with 32 neurons each, initialized from the normalized initial guess $\tilde{a}_0 = 1.0$, $\tilde{b}_0 = 1.0$ ($a_0 = 1.0$, $b_0 = 0.01$), and was trained for 15000 Adam epochs followed by 1000 L-BFGS iterations. The results are shown in Figures~\ref{fig:sparse50_params}, \ref{fig:sparse50_traj}, and \ref{fig:sparse50_loss}.
 
-\newpage
 \begin{figure}[ht!]
     \centering
-    \includegraphics[width=0.7\textwidth]{figures/sparse50_5k_params.png}
+    \includegraphics[width=0.8\textwidth]{figures/sparse50_5k_params.png}
     \caption{Parameter convergence with warmup, normalization, and L-BFGS}
     \label{fig:sparse50_params}
-    \vspace{0.4cm}
-    \includegraphics[width=0.7\textwidth]{figures/sparse50_5k_traj.png}
+    \vspace{0.6cm}
+    \includegraphics[width=0.8\textwidth]{figures/sparse50_5k_traj.png}
     \caption{Reconstructed Van der Pol trajectory from 50 noisy measurements}
     \label{fig:sparse50_traj}
-    \vspace{0.4cm}
-    \includegraphics[width=0.7\textwidth]{figures/sparse50_5k_loss.png}
+\end{figure}
+\clearpage
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/sparse50_5k_loss.png}
     \caption{Evolution of the total loss during hybrid Adam and L-BFGS training}
     \label{fig:sparse50_loss}
 \end{figure}
 
 
 Comparing Figure~\ref{fig:sparse50_params} with Figure~\ref{fig:lbfgs_nowarmup}, the benefit of the warmup phase is immediately clear.
-If the network is only able to learn from the sparse measurements at the start, the values of the parameters can start the convergence toward the target values smoother. The positive effect of the L-BFGS optimizer is also visible in Figure~\ref{fig:sparse50_loss}. During the late Adam iterations the loss oscillates around $10^{-4}$, whereas activating L-BFGS at iteration 15000 instantly eliminates the oscillations and reduces the total loss to a constant value.
+If the network is only able to learn from the sparse measurements at the start, the parameters can converge toward the target values more smoothly. The positive effect of the L-BFGS optimizer is also visible in Figure~\ref{fig:sparse50_loss}. During the late Adam iterations the loss oscillates around $10^{-4}$, whereas activating L-BFGS at iteration 15000 instantly eliminates the oscillations and reduces the total loss to a constant value.
 
-As a result, even from far fewer measurement points, and fewer total iterations, the hybrid collocation approach achieved the highest accuracy of all tested configurations: $a = 1.5006$ ($0.04\%$ error) and $b = 0.0493$ ($1.32\%$ error). As shown in Figure~\ref{fig:sparse50_traj}, the predicted trajectory matches the ideal Van der Pol curve accurately across the entire 25-second interval. Table~\ref{tab:learnable_summary} summarizes the progression of the explicit learnable parameter experiments.
+As a result, even from far fewer measurement points and fewer total iterations, the hybrid collocation approach achieved the highest accuracy of all tested configurations: $a = 1.5006$ ($0.04\%$ error) and $b = 0.0493$ ($1.32\%$ error). As shown in Figure~\ref{fig:sparse50_traj}, the predicted trajectory matches the ideal Van der Pol curve accurately across the entire 25-second interval. Table~\ref{tab:learnable_summary} summarizes the results of the explicit learnable parameter experiments.
 
 \begin{table}[ht]
 \centering
@@ -167,7 +175,7 @@ As a result, even from far fewer measurement points, and fewer total iterations,
 \label{tab:learnable_summary}
 \vspace{0.2cm}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccc}
 \toprule
 \textbf{Training Configuration} & $\boldsymbol{N_{data}}$ & \textbf{Iterations} & \textbf{Est.} $\boldsymbol{a}$ \textbf{(Err.)} & \textbf{Est.} $\boldsymbol{b}$ \textbf{(Err.)} \\
 \midrule
@@ -182,13 +190,13 @@ Adam + L-BFGS, scaled, no warmup & $50$ & $16{,}000$ & $1.7535$ ($16.9\%$) & $0.
 
 \section{Parameter Estimation as a Network Output}
 
-In the previous section it was assumed, that the functional form of the unknown parameter is known, and the network oly had to learn constant values of this function. However, in system identification problems, we often do not know the exact characteristics of the unknown parameter. To investigate this different approach, I implemented a dual-output PINN architecture, where the network predicts the position amd the unkonw parameter at the same time.
+In the previous section it was assumed that the functional form of the unknown parameter is known, and the network only had to learn constant values of this function. However, in system identification problems, we often do not know the exact characteristics of the unknown parameter. To investigate this different approach, I implemented a dual-output PINN architecture, where the network predicts the position and the unknown parameter at the same time.
 
-In this experiments, I used 50 noisy data points and 300 collocation points. The network had similar architecture to the previous tests, with 3 hidden layers of 32 neurons each. For the $\mu$ parameter, there was no measurement data, so the data loss of the network was only based on the first output $\hat{x}(t)$, while the second output $\hat{\mu}(t)$ was learned solely through the physics loss. During the training, I used a warmup phase of 1000 epochs and a combined Adam + L-BFGS optimization strategy, similar to the previous section. 
+In these experiments, I used 50 noisy data points and 300 collocation points. The network had a similar architecture to the previous tests, with 3 hidden layers of 32 neurons each. For the $\mu$ parameter, there was no measurement data, so the data loss of the network was only based on the first output $\hat{x}(t)$, while the second output $\hat{\mu}(t)$ was learned solely through the physics loss. During the training, I used a warmup phase of 1000 epochs and a combined Adam + L-BFGS optimization strategy, similar to the previous section. 
 
 \subsection{Constant Value Identification}
 
-First, I tested the dual-output network on a Van der Pol oscillator with a constant parameter $\mu = 1.5$. The prediction of $\mu$ solely through physics loss has some limitations, because the Van der Pol equation is not informative at points where the velocity is 0 pr the position is $\pm 1$, because that leads to zero term in the differential equation, so the network cannot learn the correct value of $\mu$ at those instants. To overcome this issue, I added a smoothness regularization term to the loss function, which penalizes the first time derivative of the second output:
+First, I tested the dual-output network on a Van der Pol oscillator with a constant parameter $\mu = 1.5$. The prediction of $\mu$ solely through physics loss has some limitations, because the Van der Pol equation is not informative at points where the velocity is 0 or the position is $\pm 1$, since that leads to a zero term in the differential equation, so the network cannot learn the correct value of $\mu$ at those instants. To overcome this issue, I added a smoothness regularization term to the loss function, which penalizes the first time derivative of the second output:
 
 \begin{equation}
     \mathcal{L}_{smooth} = \lambda_{smooth} \cdot \mathrm{mean}\left( \dot{\hat{\mu}}^2 \right)
@@ -196,7 +204,7 @@ First, I tested the dual-output network on a Van der Pol oscillator with a const
 
 Since the first derivative measures how fast $\hat{\mu}(t)$ changes over time, penalizing it forces the network to avoid oscillations and to keep the predicted value constant.
 
-The network was trained for 20000 Adam epochs followed by 600 L-BFGS iterations, using two different regularization weights ($\lambda_{smooth} = 1$ and $\lambda_{smooth} = 10$). The reconstructed trajectory and the estimated $\hat{\mu}(t)$ profiles are shown in Figure~\ref{fig:dual_const_mu}.
+The network was trained for 20000 Adam epochs followed by 600 L-BFGS iterations, using two different regularization weights ($\lambda_{smooth} = 1$ and $\lambda_{smooth} = 10$). The estimated $\hat{\mu}(t)$ profiles are shown in Figure~\ref{fig:dual_const_mu}.
 
 \begin{figure}[ht]
     \centering
@@ -209,13 +217,13 @@ While the first output $\hat{x}(t)$ accurately reconstructed the Van der Pol tra
 
 \subsection{Time-Varying Value Identification}
 
-Next, I tested the dual-output architecture on the original time-varying Van der Pol system with $\mu(t) = 1.5 - 0.05 \cdot t$. If I had used the same penalization method as in the previous section, the network would have been forcing the $\mu$ value to stay constan, while the desired output is a linearly decreasing function.So instead, I penalized the second time derivative of the second output with a smoothness weight of $\lambda_{smooth} = 50$:
+Next, I tested the dual-output architecture on the original time-varying Van der Pol system with $\mu(t) = 1.5 - 0.05 \cdot t$. If I had used the same penalization method as in the previous section, the network would have forced $\mu$ to stay constant, while the underlying parameter varies over time (in this test case, linearly). So instead, I penalized the second time derivative of the second output with a smoothness weight of $\lambda_{smooth} = 50$:
 
 \begin{equation}
     \mathcal{L}_{smooth} = \lambda_{smooth} \cdot \mathrm{mean}\left( \ddot{\hat{\mu}}^2 \right)
 \end{equation}
 
-This penalty suppresses high-frequency oscillations while still allowing $\hat{\mu}(t)$ to change smoothly over time.
+This penalty helps remove the oscillations while still allowing $\hat{\mu}(t)$ to change smoothly over time.
 
 To highlight the effect of this regularization, Figure~\ref{fig:dual_var_mu} compares the estimated $\hat{\mu}(t)$ profile obtained without regularization ($\lambda_{smooth} = 0$) against the regularized output ($\lambda_{smooth} = 50$).
 
@@ -226,4 +234,4 @@ To highlight the effect of this regularization, Figure~\ref{fig:dual_var_mu} com
     \label{fig:dual_var_mu}
 \end{figure}
 
-While the first output $\hat{x}(t)$ again reconstructed the Van der Pol trajectory accurately, Figure~\ref{fig:dual_var_mu} shows that without regularization, the $\mu$ value suffers from strong oscillations, also drops sharply near $t = 25$~s, while being able to capture the overall downward trend of the parameter. With the second derivative penalty, the oscillations disappear completely, and the predicted $\hat{\mu}(t)$ closely follows the true line $\mu(t) = 1.5 - 0.05 \cdot t$. The total error of the estimated $\hat{\mu}(t)$ profile is $1.35 \cdot 10^{-4}$.
+As in the previous test, the first output $\hat{x}(t)$ reconstructed the Van der Pol trajectory accurately. Looking at Figure~\ref{fig:dual_var_mu}, we can see that without regularization $\hat{\mu}(t)$ captures the overall downward trend, but suffers from strong oscillations and drops sharply near $t = 25$~s. With the second-derivative penalty, the oscillations disappear completely, and the predicted $\hat{\mu}(t)$ closely follows the true line $\mu(t) = 1.5 - 0.05 \cdot t$. The final total loss of the network reached $1.35 \cdot 10^{-4}$.

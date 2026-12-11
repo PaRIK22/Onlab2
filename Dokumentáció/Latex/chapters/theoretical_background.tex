@@ -1,9 +1,9 @@
 %----------------------------------------------------------------------------
-\chapter{Theoretical background}
+\chapter{Theoretical Background}
 \label{sec:Neural Networks}
 \section{Neural Networks}
 
-Neural Networks are a layered mathematical structure, whose main goal is to learn the underlying relationship between the input and output data. These networks can have one or more layers of neurons, which are designed based on the complexity of the problem it is trying to solve. There are 3 types of layers in a neural network: input layer, hidden layers, and output layer. The input layer is responsible for receiving the data, the output layer produces the final result, and the calculations of the network are done in the hidden layers, by adjusting the parameters of the neurons, which is called the learning process \cite{lecun_deep_2015}. 
+Neural networks are layered mathematical structures whose main goal is to learn the underlying relationship between the input and output data. These networks can have one or more layers of neurons, which are designed based on the complexity of the problem they are trying to solve. There are three types of layers in a neural network: input layer, hidden layers, and output layer. The input layer is responsible for receiving the data, the output layer produces the final result, and the calculations of the network are done in the hidden layers, by adjusting the parameters of the neurons, which is called the learning process \cite{lecun_deep_2015}. 
 
 \begin{figure}[ht]
 \centering
@@ -21,25 +21,25 @@ z=\sum_{i=1}^{n} w_i x_i + b = \mathbf{w}^\top \mathbf{x} + b,\qquad
 y=\varphi(z)
 \end{equation}
 
-Where $x_i$ are the input values, $w_i$ are the weights, $b$ is the bias, $\varphi$ is the activation function, $z$ is the weighted sum of inputs, and $y$ is the output of the neuron.
+where $x_i$ are the input values, $w_i$ are the weights, $b$ is the bias, $\varphi$ is the activation function, $z$ is the weighted sum of inputs, and $y$ is the output of the neuron.
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.7\textwidth]{figures/Neuron_Mukodese.pdf}
-\caption{Operation of a neuron \cite{noauthor_what_nodate2}}
+\includegraphics[width=0.7\textwidth]{figures/Neuron_mukodese.pdf}
+\caption{Operation of a neuron \cite{noauthor_what_nodate}}
 \label{fig:Neuron_mukodese}
 \end{figure}
 
 The calculated pre-activation sum is passed through an activation function, which is responsible for introducing non-linearity to the system. Without the activation function, the network would be only able to learn linear relationships, limiting its ability to capture complex patterns in the data. The most commonly used activation functions are the sigmoid, hyperbolic tangent (tanh), and rectified linear unit (ReLU) functions \cite{lecun_deep_2015}.
 
 \section{Physics-Informed Neural Networks}
-In the recent years, a different type of neural networks has been developed, called Physics-Informed Neural Networks (PINNs). These networks are designed similarly to traditional deep learning structures, but they are contain the physical laws of the problem as part of the loss function, while traditional neural networks are trained only based on data \cite{RAISSI2019686}.
+In recent years, a different type of neural network has been developed, called Physics-Informed Neural Networks (PINNs). These networks are designed similarly to traditional deep learning structures, but they contain the physical laws of the problem as part of the loss function, while traditional neural networks are trained only based on data \cite{RAISSI2019686}.
 
-\subsection{The loss function of PINNs}
-In traditional networks, the goal of the loss function usually is to minimize a single objective function, usually the mean squared error, which measures the difference between the prediction of the network, and the available data. The main difference of PINNs are coming from that, because they are trained to minimize a composite loss function, combined from the data loss and the physical loss. The composite loss function can be defined as:
+\subsection{The Loss Function of PINNs}
+In traditional networks, the goal of the loss function is usually to minimize a single objective, such as the mean squared error between the network prediction and the available data. The main difference in PINNs is that they are trained to minimize a composite loss function combining the data loss and the physics loss. The composite loss function can be defined as:
 
 \begin{equation}
-\mathcal{L} = \lambda_{data} \mathcal{L}_{data} + \lambda_{physics} \mathcal{L}_{physics}
+\mathcal{L} = \lambda_{data} \mathcal{L}_{data} + \lambda_{phys} \mathcal{L}_{phys}
 \end{equation}
 
 \subsubsection*{The data loss}
@@ -58,18 +58,18 @@ This part of the loss function is the real innovation of PINNs. It acts as a reg
     \mathcal{L}_{phys} = \frac{1}{M} \sum_{j=1}^{M} |\mathcal{F}(x_{pred}(t_j), \dot{x}_{pred}(t_j), \ddot{x}_{pred}(t_j), t_j)|^2
 \end{equation}
 
-The weight of this component, $\lambda_{physics}$, can also be adjusted to control the importance of satisfying the physical laws in the training process, however careful attention must be paid when setting this parameter. If it is set too high, the network tends to converge to a trivial solution, usually $0 = 0$, because it minimizes the loss function more easily than fitting the empirical data. In that case, the network will collapse to this trivial state, rather than capturing the actual physical dynamics of the system \cite{RAISSI2019686}.
+The weight of this component, $\lambda_{phys}$, can also be adjusted to control the importance of satisfying the physical laws in the training process; however, careful attention must be paid when setting this parameter. If it is set too high, the network tends to converge to a trivial solution, usually $0 = 0$, because it minimizes the loss function more easily than fitting the empirical data. In that case, the network will collapse to this trivial state, rather than capturing the actual physical dynamics of the system \cite{RAISSI2019686}.
 
 \section{Inverse Problems and Learnable Parameters in PINNs}
 
 Mathematical problems which can be solved by PINNs can be divided into two main categories: forward and inverse problems \cite{RAISSI2019686}. In forward problems, the goal of the network is to predict the behavior of the system, while all of the parameters of the physical equations are known. On the other hand, in inverse problems some physical parameters of the system are unknown, and the goal is to identify these values from measurement data \cite{Karniadakis2021}.
 
-One of the biggest advantages of Physics-Informed Neural Networks is that  they are able to solve inverse problems, without major changes in the training process. Instead of using the uncertain parameters as fixed values in the physical equations, the network can learn the trajectory of the system and the unknown parameters simultaneously \cite{RAISSI2019686}.
+One of the biggest advantages of Physics-Informed Neural Networks is that they are able to solve inverse problems, without major changes in the training process. Instead of using the uncertain parameters as fixed values in the physical equations, the network can learn the trajectory of the system and the unknown parameters simultaneously \cite{RAISSI2019686}.
 
 \subsection{Explicit Learnable Parameters}
 If the mathematical form of the unknown parameters is known, the constants can be defined as \textit{learnable parameters}. In that case, during the training process the system calculates the gradients of the loss function with respect to the learnable parameters alongside the weights and biases of the neurons. The data loss of the network forces the system to fit the measurement data, while the physics loss adjusts the learnable parameters so that the predicted derivatives satisfy the physical equations \cite{yazdani2020systems}.
 
-During the training process, there are two significant challenges while learning the parameters of a system. The first one is that at the beginning of the training, the weights and biases of the network are initialized randomly, and the derivatives of the predictions are also inaccurate. If the physical parameters are updated  immediately, these derivatives can push the learnable parameters to a local minimum, which can lead to a false identification. To avoid this, the training process can be separated into two phases. At the start of the training process  $\lambda_{physics}$ is set to 0, to allow the network to fit the measurement data before changing the physical parameters. After this warmup phase, $\lambda_{physics}$ can be increased to allow the network to adjust the physical parameters too \cite{yazdani2020systems}.
+During the training process, there are two significant challenges while learning the parameters of a system. The first one is that at the beginning of the training, the weights and biases of the network are initialized randomly, and the derivatives of the predictions are also inaccurate. If the physical parameters are updated immediately, these derivatives can push the learnable parameters to a local minimum, which can lead to a false identification. To avoid this, the training process can be separated into two phases. At the start of the training process $\lambda_{phys}$ is set to 0, to allow the network to fit the measurement data before changing the physical parameters. After this warmup phase, $\lambda_{phys}$ can be increased to allow the network to adjust the physical parameters too \cite{yazdani2020systems}.
 
 The second one is that if there are multiple learnable parameters, they can have different scales, and their gradients can also differ significantly, which can cause a slower convergence. To avoid this, the learnable parameters can be normalized to a similar scale using fixed scaling factors, which automatically balances their gradients during backpropagation and ensures a more stable training process \cite{Daneker2023}.
 
@@ -77,7 +77,7 @@ The second one is that if there are multiple learnable parameters, they can have
 
 In some cases, we may not know in advance whether a parameter of a physical system is constant, linear or described by a more complex function. In these situations, it is possible to predict the unknown parameter as a second output of the network, instead of defining it as a learnable parameter \cite{Karniadakis2021}.
 
-A parameter can be learned without direct measurement data available for it, solely through the physics loss. In this case,  the network can predict the unknown parameter with unwanted oscillations, so it is recommended to add an extra regularization term to the loss function to penalize the first- or second-order derivatives of the predicted parameter. Assuming that the parameter changes smoothly over time, this regularization suppresses oscillations without prior knowledge of the exact form of the parameter.
+A parameter can be learned without direct measurement data available for it, solely through the physics loss. In this case, the network can predict the unknown parameter with unwanted oscillations, so it is recommended to add an extra regularization term to the loss function to penalize the first- or second-order derivatives of the predicted parameter. Assuming that the parameter changes smoothly over time, this regularization suppresses oscillations without prior knowledge of the exact form of the parameter.
 
 
 \section{Van der Pol Oscillator}
@@ -89,5 +89,5 @@ The Van der Pol oscillator is a classic example of a non-conservative dynamical 
 
 where $x$ represents the position and $\mu$ is a scalar parameter that represents the nonlinearity of the system.
 
-The fundamental mechanism of the oscillator lies in its nonlinear damping term, $\mu(1 - x^2)\dot{x}$. When the amplitude is small, the damping acts negatively which gives energy to the system, increasing the oscillations. However, when the amplitude is large, the damping becomes positive, dissipating energy and reducing the oscillations. These continuous balancing forces the system to converge to a closed loop limit cycle. For larger values of $\mu$, the system produces sudden, sharp transitions. This behavior, combined with the noise of the measurement data, makes the Van der Pol oscillator an excellent test case for evaluating the performance of PINNs \cite{doi:10.1137/19M1274067}.
+The fundamental mechanism of the oscillator lies in its nonlinear damping term, $\mu(1 - x^2)\dot{x}$. When the amplitude is small, the damping acts negatively which gives energy to the system, increasing the oscillations. However, when the amplitude is large, the damping becomes positive, dissipating energy and reducing the oscillations. This continuous balancing forces the system to converge to a closed loop limit cycle. For larger values of $\mu$, the system produces sudden, sharp transitions. This behavior, combined with the noise of the measurement data, makes the Van der Pol oscillator an excellent test case for evaluating the performance of PINNs \cite{doi:10.1137/19M1274067}.
 
