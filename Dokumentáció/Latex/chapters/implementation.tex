@@ -15,7 +15,7 @@ First, the ideal, noise-free data was generated over a time domain of $t \in [0,
 
 From this ideal dataset, I created realistic noisy measurement data by adding Gaussian noise, typically with a standard deviation of 0.001. Finally, the time and measurement vectors were converted into formatted \texttt{dlarray} objects with \texttt{'CB'} dimension labels, which is required for automatic differentiation and custom training loops in MATLAB.
 
-\subsection{Network Architecture Definition}
+\subsection{Network Architecture Definition} %??
 
 The neural network I implemented was constructed as a Multi-Layer Perceptron. The first layer of the network is the input layer, which accepts a single variable, the time $t$. That is followed by 2 or 3 hidden layers, each containing 32 neurons, and using the $\tanh$ activation function to ensure smooth higher-order derivatives. 
 
@@ -96,9 +96,9 @@ Normalization of the columns of the Jacobian matrix made the condition number dr
 
 \section{Parameter Identification Using Explicit Learnable Parameters}
 
-In this section, I will present the results of identifying the unknown parameters $a = 1.5$ and $b = 0.05$ of the Van der Pol oscillator when they are defined as explicit learnable parameters. Based on the findings of the SVD analysis, I first investigated the effect of parameter scaling and separate learning rates using the Adam optimizer. After that, I evaluated the importance of the warmup phase and the benefits of adding L-BFGS fine-tuning.
+In this section, I will present the results of identifying the unknown parameters $a = 1.5$ and $b = 0.05$ of the Van der Pol oscillator as explicit learnable parameters. Based on the results of the SVD analysis, first I tested the effect of parameter scaling and separate learning rates using the Adam optimizer. After that, I checked the role of the warmup phase and how adding L-BFGS at the end of the training improves the results.
 
-\subsection{Effect of Parameter Scaling and Separate Learning Rates}
+\subsection{Separate Learning Rates and Warmup in Adam}
 
 To verify the results of the condition number analysis, I first trained the network without normalizing the parameters, using a single learning rate of $0.002$ for both the network weights and the physical parameters. The network had 2 hidden layers, each with 32 neurons, and was trained for 25000 epochs on 25001 data points with a noise level of $0.001$, starting from the initial values $a_0 = 0$ and $b_0 = 0$. The parameter trajectories found by the network can be seen in Figure~\ref{fig:adam_unscaled_params}.
 
@@ -109,22 +109,34 @@ To verify the results of the condition number analysis, I first trained the netw
     \label{fig:adam_unscaled_params}
 \end{figure}
 
-As it can be seen in Figure~\ref{fig:adam_unscaled_params}, the training without normalization is very unstable at the beginning. The $b$ parameter is oscillating from the start, while $a$ drops to a negative value and then overshoots the target. Even after the training, the network was unable to find the exact parameter values, ending at $a = 1.7117$ ($14.1\%$ error) and $b = 0.0776$ ($55.1\%$ error).
+As it can be seen in Figure~\ref{fig:adam_unscaled_params}, the training without normalization is very unstable at the beginning. The $b$ parameter oscillates from the start, while $a$ drops to a negative value and then overshoots the target. Even at the end of the training, the network is unable to find the exact parameter values, ending at $a = 1.7117$ ($14.1\%$ error) and $b = 0.0776$ ($55.1\%$ error).
 
-One possible way to handle the different scales without normalization is to assign separate learning rates to each learnable parameter in the Adam optimizer. In this test, I initialized the parameters at $a_0 = 1.0$ and $b_0 = 0.01$, and set $\eta_a = 0.005$ for $a$ and a ten times smaller learning rate $\eta_b = 0.0005$ for $b$ combined with a 2000-epoch warmup phase. The goal of the warmup phase is to allow the network to learn solely from the measurement data during the initial epochs, helping to avoid large oscillations in the physical parameters when physics-based training begins (its effect is analyzed in more detail in the next section). The results of this approach are shown in Figure~\ref{fig:adam_diff_lr}.
+One possible way to handle the different scales without normalization is to use separate learning rates for the two parameters in the Adam optimizer. First, I tested this without a warmup phase, keeping the same network settings and initial values ($a_0 = 0$, $b_0 = 0$). Based on the SVD results, I set $\eta_a = 0.005$ for $a$ and a ten times smaller learning rate, $\eta_b = 0.0005$, for $b$. The resulting parameter trajectories can be seen in Figure~\ref{fig:adam_diff_lr_nowarmup}.
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.82\textwidth]{figures/adam_diff_lr_params.png}
+    \includegraphics[width=0.82\textwidth]{figures/adam_diff_lr_nowarmup_params.png}
+    \caption{Parameter convergence using separate Adam learning rates without a warmup phase}
+    \label{fig:adam_diff_lr_nowarmup}
+\end{figure}
+
+As it can be seen in Figure~\ref{fig:adam_diff_lr_nowarmup}, giving separate learning rate to the parameters noticeably reduces the initial negative dip compared to Figure~\ref{fig:adam_unscaled_params}. However, because the physics loss is active from the very first epoch, the inaccurate early derivatives still push $a$ above $2.0$ and $b$ up to around $0.32$. Even after 25000 epochs, the parameters stay stuck in a wrong local minimum at $a = 1.7365$ ($15.8\%$ error) and $b = 0.0795$ ($58.9\%$ error). This shows that handling the parameter scales alone is not enough when the network has not yet learned the trajectory from the measurement data.
+
+Next, I combined the same separate learning rates ($\eta_a = 0.005$, $\eta_b = 0.0005$) with a 2000-epoch warmup phase, starting from the same initial values as previously. During the warmup phase, the network learns only from the measurement data before physics-based updates begin, to give a better initial estimate of the trajectory and its derivatives. The results of this test are shown in Figure~\ref{fig:adam_diff_lr}.
+\newpage
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figures/adam_diff_lr_warmup_params.png}
     \caption{Parameter convergence using separate Adam learning rates and a 2000-epoch warmup phase}
     \label{fig:adam_diff_lr}
 \end{figure}
 
-It is visible in Figure~\ref{fig:adam_diff_lr} that using a smaller learning rate for $b$ completely eliminates the early oscillations and allows both parameters to converge smoothly toward the targets, reaching $a = 1.5051$ ($0.34\%$ error) and $b = 0.0535$ ($7.0\%$ error). This shows that when only the Adam optimizer is used, separate learning rates are able to replace parameter normalization. However, there are two limitations to this approach: first, even after 25000 epochs of training, there is still a noticeable error in $b$. Secondly, to achieve higher accuracy at the end of the training where Adam slows down, I switched to the second-order L-BFGS optimizer. In this case, separate learning rates cannot be assigned, because all learnable variables are optimized together in a single vector. For this reason, normalizing the parameters is a more general solution.
+It is visible in Figure~\ref{fig:adam_diff_lr} that combining separate learning rates with the warmup phase eliminates the early oscillations and allows both parameters to converge smoothly toward the targets, reaching $a = 1.5271$ ($1.81\%$ error) and $b = 0.0539$ ($7.78\%$ error). This shows that when only the Adam optimizer is used, separate learning rates together with warmup can solve the scaling issue. However, there are two limitations to this approach: first, even after 25000 epochs of training, there is still a noticeable remaining error in both parameters, especially in $b$. Secondly, to achieve higher accuracy at the end of the training where Adam slows down, I switched to the second-order L-BFGS optimizer. In this case, separate learning rates cannot be assigned, because all learnable variables are optimized together in a single vector. For this reason, normalizing the parameters is a more general solution.
 
-\subsection{Warmup Phase and Hybrid Adam + L-BFGS Optimization}
+\subsection{Parameter Normalization and Hybrid Adam + L-BFGS Optimization}
 
-To overcome the limitations of the Adam-only approach, which were mentioned in the previous section, I added parameter normalization to the process, so the learnable parameters could be learned with a single learning rate. I also added collocation points to the training process to decrease the number of required measurement points. A second-order L-BFGS optimizer was implemented at the end of the training process for fine-tuning.
+To overcome the limitations of the Adam-only approach mentioned in the previous section, I added parameter normalization to the process so that the learnable parameters can be updated with a single learning rate, and introduced the second-order L-BFGS optimizer at the end of the training for fine-tuning. In addition, the previous tests relied on 25001 dense measurement points, which are rarely available in practice and make automatic differentiation computationally expensive. Therefore, I separated the measurement points from the collocation points to reduce the number of required measurements while still enforcing the differential equation across the whole time domain.
 
 Instead of optimizing the physical parameters directly, the network updates two normalized learnable variables, $\tilde{a}$ and $\tilde{b}$, which are multiplied by fixed scaling factors inside the physics loss, allowing the network to use a single learning rate for both parameters:
 \begin{equation}
@@ -132,7 +144,7 @@ Instead of optimizing the physical parameters directly, the network updates two 
 \end{equation}
 where $s_a = 1.0$ and $s_b = 0.01$.
 
-First, I tested the importance of the previously mentioned warmup phase in this hybrid setup on 50 sparse measurement points by turning on the physics loss ($\lambda_{phys} = 1.0$) immediately from the first epoch. Even when initialized directly at the true parameter values ($a_0 = 1.5$, $b_0 = 0.05$), the parameters were unable to converge properly. The resulting parameter trajectories can be seen in Figure~\ref{fig:lbfgs_nowarmup}.
+In the previous section, we could see that the warmup phase is necessary for Adam. However, I also wanted to test if normalizing the parameters and using L-BFGS can work without warmup. For this test, I used 50 measurement points and turned on the physics loss ($\lambda_{phys} = 1.0$) from the first epoch. Even though I started the training from the exact true values ($a_0 = 1.5$, $b_0 = 0.05$), the parameters still did not converge properly. The results can be seen in Figure~\ref{fig:lbfgs_nowarmup}.
 
 \begin{figure}[ht]
     \centering
@@ -141,9 +153,9 @@ First, I tested the importance of the previously mentioned warmup phase in this 
     \label{fig:lbfgs_nowarmup}
 \end{figure}
 
-As it can be seen in Figure~\ref{fig:lbfgs_nowarmup}, at the start of the training, the randomly initialized network produces inaccurate derivatives, which immediately pull $a$ down to around $0.9$, while pushing $b$ up over $0.3$. Even after 15000 Adam epochs and 1000 L-BFGS iterations, the parameters cannot reach the exact values, ending at a local minimum of $a = 1.7535$ ($16.9\%$ error) and $b = 0.0756$ ($51.1\%$ error). This confirms that the warmup phase can result in a significant improvement in the accuracy of the parameter identification.
+As it can be seen in Figure~\ref{fig:lbfgs_nowarmup}, at the start of the training, the randomly initialized network produces inaccurate derivatives, which immediately pull $a$ down to around $0.9$, while pushing $b$ up over $0.3$. Even after 15000 Adam epochs and 1000 L-BFGS iterations, the parameters cannot reach the exact values, ending at a local minimum of $a = 1.7535$ ($16.9\%$ error) and $b = 0.0756$ ($51.1\%$ error). This confirms that missing the warmup phase can result in a significantly worse accuracy during parameter identification.
 
-Next, I combined the 2000-epoch warmup phase with parameter normalization, collocation points and L-BFGS fine-tuning. Instead of differentiating at every measurement timestamp, I used only $N_{data} = 50$ sparse noisy measurement points to evaluate the data loss, while enforcing the Van der Pol equation on $N_{coll} = 5000$ independent collocation points. The network had 3 hidden layers with 32 neurons each, initialized from the normalized initial guess $\tilde{a}_0 = 1.0$, $\tilde{b}_0 = 1.0$ ($a_0 = 1.0$, $b_0 = 0.01$), and was trained for 15000 Adam epochs followed by 1000 L-BFGS iterations. The results are shown in Figures~\ref{fig:sparse50_params}, \ref{fig:sparse50_traj}, and \ref{fig:sparse50_loss}.
+Next, I combined the 2000-epoch warmup phase with parameter normalization, collocation points and L-BFGS fine-tuning. Instead of differentiating at every measurement timestamp, I used only $N_{data} = 50$ noisy measurement points to evaluate the data loss, while enforcing the Van der Pol equation on 5000 collocation points. The network had 3 hidden layers with 32 neurons each to provide enough capacity for approximating the trajectory and its derivatives between the sparse measurements. It was initialized from the normalized initial guess $\tilde{a}_0 = 1.0$, $\tilde{b}_0 = 1.0$ ($a_0 = 1.0$, $b_0 = 0.01$), and trained for 15000 Adam epochs followed by 1000 L-BFGS iterations. The results are shown in Figures~\ref{fig:sparse50_params}, \ref{fig:sparse50_traj}, and \ref{fig:sparse50_loss}.
 
 \begin{figure}[ht!]
     \centering
@@ -180,7 +192,8 @@ As a result, even from far fewer measurement points and fewer total iterations, 
 \textbf{Training Configuration} & $\boldsymbol{N_{data}}$ & \textbf{Iterations} & \textbf{Est.} $\boldsymbol{a}$ \textbf{(Err.)} & \textbf{Est.} $\boldsymbol{b}$ \textbf{(Err.)} \\
 \midrule
 Adam, shared LR, no scaling/warmup & $25{,}001$ & $25{,}000$ & $1.7117$ ($14.1\%$) & $0.0776$ ($55.1\%$) \\
-Adam, separate LRs + warmup & $25{,}001$ & $25{,}000$ & $1.5051$ ($0.34\%$) & $0.0535$ ($7.00\%$) \\
+Adam, separate LRs, no warmup & $25{,}001$ & $25{,}000$ & $1.7365$ ($15.8\%$) & $0.0795$ ($58.9\%$) \\
+Adam, separate LRs + warmup & $25{,}001$ & $25{,}000$ & $1.5271$ ($1.81\%$) & $0.0539$ ($7.78\%$) \\
 Adam + L-BFGS, scaled, no warmup & $50$ & $16{,}000$ & $1.7535$ ($16.9\%$) & $0.0756$ ($51.1\%$) \\
 \textbf{Adam + L-BFGS, scaled, warmup + 5k coll.} & $\boldsymbol{50}$ & $\boldsymbol{16{,}000}$ & $\boldsymbol{1.5006}$ ($\boldsymbol{0.04\%}$) & $\boldsymbol{0.0493}$ ($\boldsymbol{1.32\%}$) \\
 \bottomrule
@@ -206,14 +219,16 @@ Since the first derivative measures how fast $\hat{\mu}(t)$ changes over time, p
 
 The network was trained for 20000 Adam epochs followed by 600 L-BFGS iterations, using two different regularization weights ($\lambda_{smooth} = 1$ and $\lambda_{smooth} = 10$). The estimated $\hat{\mu}(t)$ profiles are shown in Figure~\ref{fig:dual_const_mu}.
 
+\newpage
+
 \begin{figure}[ht]
     \centering
     \includegraphics[width=0.75\textwidth]{figures/dual_const_mu.png}
-    \caption{Estimated $\hat{\mu}(t)$ from the second output of the network for smoothness weights $\lambda_{smooth} = 1$ and $\lambda_{smooth} = 10$}
+    \caption{Estimated $\hat{\mu}(t)$ from the second output of the network}
     \label{fig:dual_const_mu}
 \end{figure}
 
-While the first output $\hat{x}(t)$ accurately reconstructed the Van der Pol trajectory, Figure~\ref{fig:dual_const_mu} shows that the second output was also able to identify the unknown constant damping value from only 50 position measurements. With $\lambda_{smooth} = 1$, the predicted $\hat{\mu}(t)$ stayed within the interval $[1.484, 1.509]$. Increasing the smoothness weight to $\lambda_{smooth} = 10$ flattened the curve even further, giving an average estimate of $1.495$ ($0.33\%$ error).
+While the first output $\hat{x}(t)$ accurately reconstructed the Van der Pol trajectory, Figure~\ref{fig:dual_const_mu} shows that the second output was also able to identify the unknown constant damping value from only 50 position measurements. With $\lambda_{smooth} = 1$, the predicted $\hat{\mu}(t)$ stayed within the interval $[1.484, 1.509]$. Increasing the smoothness weight to $\lambda_{smooth} = 10$ flattened the curve even further, giving an estimated value of $1.495$ ($0.33\%$ error).
 
 \subsection{Time-Varying Value Identification}
 
@@ -226,6 +241,8 @@ Next, I tested the dual-output architecture on the original time-varying Van der
 This penalty helps remove the oscillations while still allowing $\hat{\mu}(t)$ to change smoothly over time.
 
 To highlight the effect of this regularization, Figure~\ref{fig:dual_var_mu} compares the estimated $\hat{\mu}(t)$ profile obtained without regularization ($\lambda_{smooth} = 0$) against the regularized output ($\lambda_{smooth} = 50$).
+
+\newpage
 
 \begin{figure}[ht]
     \centering

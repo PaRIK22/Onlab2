@@ -3,7 +3,7 @@ clear; clc; close all;
 %0.001 a=1.5051, b=0.535, epoch 25000, 25000 adat
 
 %% 1. ADATGENERÁLÁS 
-dt = 0.01;
+dt = 0.001;
 t_meres = (0:dt:25)';
 
 ode_func = @(t, x) [x(2); (1.5 - 0.05*t) * (1 - x(1)^2) * x(2) - x(1)];
@@ -135,6 +135,8 @@ xlabel('Epoch'); ylabel('Paraméter érték');
 legend('Becsült a(t)', 'Elméleti a', 'Becsült b(t)', 'Elméleti b', 'Location', 'best');
 grid on;
 
+save('adam_shared_lr_warmup.mat', 'a_history', 'b_history', 'loss_history');
+
 %% 6. MÓDOSÍTOTT VESZTESÉGFÜGGVÉNY
 function [loss, grad_net, grad_a, grad_b] = pinnLoss(net, param_a, param_b, t_dl, x_cel_dl, lambda_phys)
     x_pred = forward(net, t_dl);
@@ -151,7 +153,7 @@ function [loss, grad_net, grad_a, grad_b] = pinnLoss(net, param_a, param_b, t_dl
     % Kezdeti sebesség kényszer: v(0) = 0
     loss_ic_v = v_pred(1)^2; %v_pred(1)-0
     
-    loss = loss_data + lambda_phys * loss_physics + 0.1 * loss_ic_v;
+    loss = loss_data * 4 + lambda_phys * loss_physics + 0.1 * loss_ic_v;
     
     [grad_net, grad_a, grad_b] = dlgradient(loss, net.Learnables, param_a, param_b); 
 end
